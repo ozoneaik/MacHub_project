@@ -40,9 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let actionsSeparator = NSMenuItem.separator()
     private var accessibilityMenuItem: NSMenuItem!
 
-    // ไอคอนบน status bar สร้างครั้งเดียว
-    private let normalIcon = NSImage(systemSymbolName: "thermometer.medium", accessibilityDescription: "MacHub")
-    private let hotIcon = NSImage(systemSymbolName: "flame.fill", accessibilityDescription: "MacHub")
+    /// ไอคอนเปลวไฟในเมนูย่อยเซ็นเซอร์ (สร้างครั้งเดียว)
+    private let flameIcon = NSImage(systemSymbolName: HeatLevel.hot.symbolName, accessibilityDescription: nil)
+    /// สิ่งที่วาดบน status bar รอบล่าสุด — เหมือนเดิมก็ไม่ต้องวาดใหม่
+    private var barContent: StatusBarRenderer.Content?
 
     /// ค่าที่อ่านล่าสุด — เมนูใช้ตอนเปิด (ไม่ต้องสร้างเมนูใหม่ทุก 2 วินาทีทั้งที่ไม่มีใครดู)
     private var snapshot: SystemMonitor.Snapshot?
@@ -85,13 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let button = statusItem.button {
-            button.image = normalIcon
-            button.imagePosition = .imageLeading
-            // ตัวเลขความกว้างเท่ากัน เวลาเลขเปลี่ยนจะได้ไม่กระตุก
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-            button.title = " --"
-        }
+        statusItem.button?.imagePosition = .imageOnly
+        renderStatusButton()
 
         let menu = NSMenu()
         menu.delegate = self
@@ -104,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// บรรทัดข้อมูล (ไม่ต้องคลิกได้)
     private func addInfoItems(to menu: NSMenu) {
         let rows: [(NSMenuItem, String)] = [
-            (hottestMenuItem, "flame.fill"),
+            (hottestMenuItem, HeatLevel.hot.symbolName),
             (cpuMenuItem, "cpu"),
             (gpuMenuItem, "square.stack.3d.up.fill"),
             (otherTempMenuItem, "thermometer.low"),
@@ -214,26 +210,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderStatusButton()
     }
 
-    /// status bar: แสดงค่าของจุดที่ร้อนที่สุด เช่น " 45°C  9.4/16G" (เลือกได้ในหน้าตั้งค่า)
+    /// status bar: อุณหภูมิจุดที่ร้อนที่สุด + RAM ที่ใช้ เช่น 48° / 9.4G (เลือกได้ในหน้าตั้งค่า)
+    /// (ยังไม่มีค่า = ตอนเปิดแอป → แสดง "--°")
     private func renderStatusButton() {
-        guard let snapshot, let button = statusItem.button else { return }
-        let hottest = snapshot.hottest
+        let hottest = snapshot?.hottest
+        render(StatusBarRenderer.Content(
+            showTemperature: settings.showTemperatureInBar,
+            celsius: hottest?.value,
+            ramUsedGB: settings.showRAMInBar ? snapshot?.ramUsedGB : nil
+        ))
 
-        var barParts: [String] = []
-        if settings.showTemperatureInBar {
-            barParts.append(hottest?.value.celsiusText(decimals: 0) ?? "--°C")
-        }
-        if settings.showRAMInBar {
-            barParts.append(String(format: "%.1f/%.0fG", snapshot.ramUsedGB, snapshot.ramTotalGB))
-        }
-        let title = barParts.isEmpty ? "" : " " + barParts.joined(separator: "  ")
         let toolTip = hottest.map { "จุดที่ร้อนที่สุด: \($0.name) \($0.value.celsiusText())" }
-        let image = (hottest?.value ?? 0) >= AppConstants.hotThreshold ? hotIcon : normalIcon
+        if statusItem.button?.toolTip != toolTip { statusItem.button?.toolTip = toolTip }
+    }
 
-        // ตั้งเฉพาะตอนเปลี่ยน → menu bar ไม่ต้อง layout ใหม่ทุกรอบ
-        if button.title != title { button.title = title }
-        if button.toolTip != toolTip { button.toolTip = toolTip }
-        if button.image !== image { button.image = image }
+    /// วาดใหม่เฉพาะตอนเปลี่ยน → menu bar ไม่ต้อง layout ใหม่ทุกรอบ
+    private func render(_ content: StatusBarRenderer.Content) {
+        guard content != barContent else { return }
+        barContent = content
+        statusItem.button?.image = StatusBarRenderer.image(for: content)
     }
 
     /// รายละเอียดในเมนู (เรียกตอนเปิดเมนู)
@@ -271,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for sensor in snapshot.sensors {
             let item = NSMenuItem(title: "\(sensor.name)    \(sensor.value.celsiusText())", action: nil, keyEquivalent: "")
             item.isEnabled = false
-            if sensor.key == hottestKey { item.image = hotIcon }
+            if sensor.key == hottestKey { item.image = flameIcon }
             submenu.addItem(item)
         }
         allSensorsMenuItem.isHidden = snapshot.sensors.isEmpty

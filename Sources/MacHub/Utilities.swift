@@ -5,10 +5,30 @@ import SwiftUI
 enum AppConstants {
     /// อ่านอุณหภูมิ/RAM ทุกกี่วินาที
     static let refreshInterval: TimeInterval = 2
-    /// ร้อนถึงเท่านี้ → ไอคอนบน status bar เป็นเปลวไฟ
+    /// ร้อนถึงเท่านี้ → ตัวเลขบน status bar เป็นสีส้ม
+    static let warmThreshold = 70.0
+    /// ร้อนถึงเท่านี้ → status bar เป็นพื้นแดง + เปลวไฟ
     static let hotThreshold = 85.0
     /// ช่วงอุณหภูมิที่ถือว่าอ่านได้จริง (นอกช่วงนี้ = เซ็นเซอร์เสีย/ค่าขยะ)
     static func isValidCelsius(_ value: Double) -> Bool { value > 5 && value < 130 }
+}
+
+/// ระดับความร้อน (ตามเกณฑ์ใน AppConstants) — ใช้กำหนดสีและไอคอน
+enum HeatLevel {
+    case normal, warm, hot
+
+    /// ยังอ่านค่าไม่ได้ = ปกติ
+    init(celsius: Double?) {
+        guard let celsius else { self = .normal; return }
+        switch celsius {
+        case AppConstants.hotThreshold...: self = .hot
+        case AppConstants.warmThreshold...: self = .warm
+        default: self = .normal
+        }
+    }
+
+    /// ชื่อ SF Symbol
+    var symbolName: String { self == .hot ? "flame.fill" : "thermometer.medium" }
 }
 
 /// คีย์ลัดของแอป — ใช้ทั้งตอนดักคีย์และตอนแสดงข้อความ
@@ -29,9 +49,9 @@ struct HotKey {
 }
 
 extension Double {
-    /// เช่น 45.26 → "45.3°C"
-    func celsiusText(decimals: Int = 1) -> String {
-        String(format: "%.\(decimals)f°C", self)
+    /// เช่น 45.26 → "45.3°C" (status bar ใช้ unit "°" ให้แคบลง)
+    func celsiusText(decimals: Int = 1, unit: String = "°C") -> String {
+        String(format: "%.\(decimals)f", self) + unit
     }
 }
 

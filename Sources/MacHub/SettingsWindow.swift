@@ -255,8 +255,9 @@ private struct TemperatureSettingsView: View {
             Section {
                 Toggle("แสดงอุณหภูมิจุดที่ร้อนที่สุด", isOn: $settings.showTemperatureInBar)
                 Toggle("แสดง RAM ที่ใช้อยู่", isOn: $settings.showRAMInBar)
-                caption("ปิดทั้งสองอย่าง = แสดงแค่ไอคอน · ไอคอนเปลี่ยนเป็นเปลวไฟเมื่อร้อนเกิน "
-                        + AppConstants.hotThreshold.celsiusText(decimals: 0))
+                caption("เปิดทั้งสองอย่าง = 2 บรรทัด (อุณหภูมิบน RAM ล่าง) · ปิดทั้งสองอย่าง = แสดงแค่ไอคอน\n"
+                        + "ตัวเลขเป็นสีส้มเมื่อถึง \(AppConstants.warmThreshold.celsiusText(decimals: 0))"
+                        + " · พื้นแดงและเปลวไฟเมื่อถึง \(AppConstants.hotThreshold.celsiusText(decimals: 0))")
             } header: {
                 Text("Status bar")
             }
