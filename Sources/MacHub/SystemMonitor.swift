@@ -57,6 +57,31 @@ final class SystemMonitor {
         func hottest(where include: (SensorCategory) -> Bool) -> TemperatureSensor? {
             sensors.filter { include($0.category) }.max { $0.value < $1.value }
         }
+
+        /// ค่าเฉลี่ย + จุดที่ร้อนที่สุดของกลุ่ม (nil = เครื่องนี้ไม่มี sensor กลุ่มนี้)
+        struct GroupSummary {
+            let label: String
+            let average: Double
+            let hottest: TemperatureSensor
+        }
+
+        /// CPU / GPU (เฉพาะกลุ่มที่เครื่องนี้มี)
+        var mainGroups: [GroupSummary] {
+            let groups: [(String, (SensorCategory) -> Bool)] = [("CPU", { $0.isCPU }), ("GPU", { $0 == .gpu })]
+            return groups.compactMap { label, include in
+                guard let average = average(where: include), let hottest = hottest(where: include) else { return nil }
+                return GroupSummary(label: label, average: average, hottest: hottest)
+            }
+        }
+
+        /// จุดอื่นที่น่าสนใจ: แบต / SSD / Wi-Fi (เฉพาะที่มี)
+        var otherTemperatures: [(label: String, sensor: TemperatureSensor)] {
+            let extras: [(String, SensorCategory)] = [("แบต", .battery), ("SSD", .ssd), ("Wi-Fi", .wifi)]
+            return extras.compactMap { label, category in hottest(where: { $0 == category }).map { (label, $0) } }
+        }
+
+        /// สัดส่วน RAM ที่ใช้ 0...1
+        var ramFraction: Double { ramTotalGB > 0 ? ramUsedGB / ramTotalGB : 0 }
     }
 
     private let temperatureReader = TemperatureReader()

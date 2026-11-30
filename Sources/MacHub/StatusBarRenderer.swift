@@ -45,8 +45,9 @@ enum StatusBarRenderer {
 
     private static let styles: [HeatLevel: Style] = [
         .normal: Style(.normal, isTemplate: true, primary: .black, secondary: .black.withAlphaComponent(0.6)),
-        .warm: Style(.warm, primary: .systemOrange, secondary: .secondaryLabelColor),
-        .hot: Style(.hot, background: .systemRed, primary: .black, secondary: .black.withAlphaComponent(0.75)),
+        .warm: Style(.warm, primary: NSColor(HeatLevel.warm.color), secondary: .secondaryLabelColor),
+        .hot: Style(.hot, background: NSColor(HeatLevel.hot.color), primary: .black,
+                    secondary: .black.withAlphaComponent(0.75)),
     ]
 
     nonisolated private static let iconSize: CGFloat = 13

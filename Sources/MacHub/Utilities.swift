@@ -29,6 +29,30 @@ enum HeatLevel {
 
     /// ชื่อ SF Symbol
     var symbolName: String { self == .hot ? "flame.fill" : "thermometer.medium" }
+
+    /// สีประจำระดับ (status bar กับ dashboard ใช้ชุดเดียวกัน)
+    var color: Color {
+        switch self {
+        case .normal: .blue
+        case .warm: .orange
+        case .hot: .red
+        }
+    }
+
+    /// สีตัวเลข: ปกติใช้สีตัวอักษรธรรมดา (สีฟ้าดูเหมือนลิงก์) อุ่น/ร้อนใช้สีเตือน
+    var textColor: Color { self == .normal ? .primary : color }
+}
+
+extension LinearGradient {
+    /// สีไล่ประจำแอป (ชมพู → ม่วง → ฟ้า) ใช้กับชื่อผู้สร้าง
+    static let brand = LinearGradient(colors: [.pink, .purple, .teal], startPoint: .leading, endPoint: .trailing)
+}
+
+extension View {
+    /// พื้นหลังการ์ดสี่เหลี่ยมมน ใช้สีของระบบ (รองรับโหมดมืด/สว่าง)
+    func cardBackground() -> some View {
+        background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+    }
 }
 
 /// คีย์ลัดของแอป — ใช้ทั้งตอนดักคีย์และตอนแสดงข้อความ

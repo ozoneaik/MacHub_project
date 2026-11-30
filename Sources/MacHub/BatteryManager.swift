@@ -192,28 +192,30 @@ final class BatteryManager: ObservableObject {
 
     // MARK: - ข้อความสถานะ
 
+    /// สถานะล่าสุดจาก daemon (nil = ยังไม่ได้ติดตั้ง หรือ daemon ไม่ตอบ)
+    var freshStatus: ChargeStatus? {
+        guard isInstalled, isStatusFresh else { return nil }
+        return status
+    }
+
     /// เช่น "แบต 80% · หยุดชาร์จแล้ว (ถึง 80%) · 31.2°C"
     var statusLine: String {
         guard isInstalled else { return "ยังไม่ได้ติดตั้งตัวช่วย" }
-        guard let status, isStatusFresh else { return "⚠️ ตัวช่วยไม่ตอบ" }
-
-        var text = "แบต \(status.percent)% · "
-        if !status.onAC {
-            text += "ใช้แบต (ไม่ได้เสียบสาย)"
-        } else if status.discharging {
-            text += "กำลัง discharge (ใช้แบตทั้งที่เสียบสาย)"
-        } else if status.heatHold {
-            text += "หยุดชาร์จ: แบตร้อน"
-        } else if status.inhibited {
-            text += "หยุดชาร์จแล้ว (ถึง \(config.limit)%)"
-        } else if status.isCharging {
-            text += config.isLimitOn ? "กำลังชาร์จถึง \(config.limit)%" : "กำลังชาร์จ"
-        } else {
-            text += "เสียบสาย · ไม่ได้ชาร์จ"
-        }
+        guard let status = freshStatus else { return "⚠️ ตัวช่วยไม่ตอบ" }
+        var text = "แบต \(status.percent)% · " + chargeState(status)
         if let temperature = status.temperature {
             text += " · " + temperature.celsiusText()
         }
         return text
+    }
+
+    /// เช่น "หยุดชาร์จแล้ว (ถึง 80%)"
+    func chargeState(_ status: ChargeStatus) -> String {
+        if !status.onAC { return "ใช้แบต (ไม่ได้เสียบสาย)" }
+        if status.discharging { return "กำลัง discharge (ใช้แบตทั้งที่เสียบสาย)" }
+        if status.heatHold { return "หยุดชาร์จ: แบตร้อน" }
+        if status.inhibited { return "หยุดชาร์จแล้ว (ถึง \(config.limit)%)" }
+        if status.isCharging { return config.isLimitOn ? "กำลังชาร์จถึง \(config.limit)%" : "กำลังชาร์จ" }
+        return "เสียบสาย · ไม่ได้ชาร์จ"
     }
 }

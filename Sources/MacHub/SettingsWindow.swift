@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// หมวดในหน้าตั้งค่า — ใช้ไอคอนชุดเดียวกับเมนูบน status bar
+/// หมวดในหน้าตั้งค่า — ใช้ไอคอนชุดเดียวกับปุ่มลัดใน dashboard
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general, temperature, battery, clipboard, colorPicker, cleaningLock
 
@@ -48,7 +48,7 @@ struct SettingsContext {
     let clipboard: ClipboardManager
     let colorPicker: ColorPickerController
     let battery: BatteryManager
-    let isAccessibilityGranted: @MainActor () -> Bool
+    let keyboard: KeyboardInterceptor
     let pickColor: @MainActor () -> Void
     let startCleaningLock: @MainActor () -> Void
     let showAbout: @MainActor () -> Void
@@ -183,7 +183,6 @@ private struct GeneralSettingsView: View {
     let context: SettingsContext
 
     @State private var launchAtLogin = false
-    @State private var accessibilityOK = false
 
     var body: some View {
         SettingsPage(section: .general, subtitle: "การเริ่มต้นแอปและสิทธิ์ที่ต้องใช้") {
@@ -193,7 +192,7 @@ private struct GeneralSettingsView: View {
                     set: { setLaunchAtLogin($0) }
                 ))
             }
-            permissionSection
+            PermissionSection(keyboard: context.keyboard)
             Section("ปุ่มลัด") {
                 LabeledContent("เปิดประวัติ Clipboard", value: HotKey.clipboard.display)
                 LabeledContent("เลือกสีจากหน้าจอ", value: HotKey.colorPicker.display)
@@ -202,32 +201,12 @@ private struct GeneralSettingsView: View {
                 Button("เกี่ยวกับผู้สร้าง…") { context.showAbout() }
             }
         }
-        // อ่านสถานะใหม่ตอนเปิดหน้า และตอนผู้ใช้กลับมาจาก System Settings (แทนการ poll ทุก 2 วินาที)
+        // อ่านใหม่ตอนเปิดหน้า และตอนผู้ใช้กลับมาที่หน้าต่าง (แทนการ poll ทุก 2 วินาที)
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
     }
 
-    private var permissionSection: some View {
-        Section {
-            HStack {
-                if accessibilityOK {
-                    Label("ได้รับสิทธิ์ Accessibility แล้ว", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                } else {
-                    Label("ยังไม่ได้สิทธิ์ Accessibility", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                }
-                Spacer()
-                Button("เปิด System Settings") { Permissions.openAccessibilitySettings() }
-            }
-            caption("ต้องใช้สำหรับปุ่มลัด (\(HotKey.clipboard.display), \(HotKey.colorPicker.display)) และการล็อกคีย์บอร์ด")
-        } header: {
-            Text("สิทธิ์")
-        }
-    }
-
     private func refresh() {
-        accessibilityOK = context.isAccessibilityGranted()
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -242,6 +221,30 @@ private struct GeneralSettingsView: View {
             NSLog("MacHub: ตั้งค่าเปิดอัตโนมัติไม่สำเร็จ: \(error)")
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+/// สถานะสิทธิ์ Accessibility (อัปเดตเองทันทีที่ได้สิทธิ์)
+private struct PermissionSection: View {
+    @ObservedObject var keyboard: KeyboardInterceptor
+
+    var body: some View {
+        Section {
+            HStack {
+                if keyboard.isRunning {
+                    Label("ได้รับสิทธิ์ Accessibility แล้ว", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                } else {
+                    Label("ยังไม่ได้สิทธิ์ Accessibility", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+                Spacer()
+                Button("เปิด System Settings") { Permissions.openAccessibilitySettings() }
+            }
+            caption("ต้องใช้สำหรับปุ่มลัด (\(HotKey.clipboard.display), \(HotKey.colorPicker.display)) และการล็อกคีย์บอร์ด")
+        } header: {
+            Text("สิทธิ์")
+        }
     }
 }
 

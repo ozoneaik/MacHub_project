@@ -43,7 +43,7 @@ struct BatterySettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
-            Toggle("แสดงสถานะแบตในเมนู", isOn: $settings.showBatteryInMenu)
+            Toggle("แสดงสถานะแบตใน dashboard", isOn: $settings.showBatteryInDashboard)
         } header: {
             Text("สถานะ")
         }

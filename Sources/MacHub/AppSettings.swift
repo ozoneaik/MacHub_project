@@ -7,7 +7,9 @@ final class AppSettings: ObservableObject {
 
     /// ชื่อ key ใน UserDefaults (พิมพ์ผิดแล้วคอมไพล์ไม่ผ่าน)
     enum Key: String {
-        case showTemperatureInBar, showRAMInBar, showBatteryInMenu
+        case showTemperatureInBar, showRAMInBar
+        /// ชื่อ key เดิมตั้งแต่สมัยที่ยังเป็นเมนู → ค่าที่ผู้ใช้ตั้งไว้ยังใช้ได้
+        case showBatteryInDashboard = "showBatteryInMenu"
         case clipboardEnabled, clipboardMaxItems
         case colorPickerEnabled, colorHistory
         case cleaningLockEnabled, cleaningLockDuration
@@ -20,7 +22,7 @@ final class AppSettings: ObservableObject {
     @Published var showRAMInBar: Bool { didSet { save(showRAMInBar, .showRAMInBar) } }
 
     // แบต
-    @Published var showBatteryInMenu: Bool { didSet { save(showBatteryInMenu, .showBatteryInMenu) } }
+    @Published var showBatteryInDashboard: Bool { didSet { save(showBatteryInDashboard, .showBatteryInDashboard) } }
 
     // Clipboard
     @Published var clipboardEnabled: Bool { didSet { save(clipboardEnabled, .clipboardEnabled) } }
@@ -39,7 +41,7 @@ final class AppSettings: ObservableObject {
     private init() {
         showTemperatureInBar = Self.load(.showTemperatureInBar, true)
         showRAMInBar = Self.load(.showRAMInBar, true)
-        showBatteryInMenu = Self.load(.showBatteryInMenu, true)
+        showBatteryInDashboard = Self.load(.showBatteryInDashboard, true)
         clipboardEnabled = Self.load(.clipboardEnabled, true)
         clipboardMaxItems = Self.load(.clipboardMaxItems, 50)
         colorPickerEnabled = Self.load(.colorPickerEnabled, true)
@@ -53,6 +55,16 @@ final class AppSettings: ObservableObject {
 
     private func save<T>(_ value: T, _ key: Key) {
         UserDefaults.standard.set(value, forKey: key.rawValue)
+    }
+
+    /// ฟีเจอร์นี้เปิดใช้อยู่ไหม (หมวดที่ปิดไม่ได้ = เปิดเสมอ) — ใช้ทั้งคีย์ลัด ปุ่มลัด และ action
+    func isEnabled(_ section: SettingsSection) -> Bool {
+        switch section {
+        case .clipboard: clipboardEnabled
+        case .colorPicker: colorPickerEnabled
+        case .cleaningLock: cleaningLockEnabled
+        case .general, .temperature, .battery: true
+        }
     }
 
     /// เช่น 120 → "2 นาที"

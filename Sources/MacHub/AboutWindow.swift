@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// หน้าต่าง "About me" (เปิดจากชื่อผู้สร้างท้ายเมนู)
+/// หน้าต่าง "About me" (เปิดจากชื่อผู้สร้างท้าย dashboard หรือหน้าตั้งค่า)
 @MainActor
 final class AboutWindowController {
     private let window = HostingWindow(
@@ -36,10 +36,7 @@ struct AboutView: View {
         ("keyboard", "ล็อกคีย์บอร์ดเพื่อทำความสะอาด"),
     ]
 
-    private let gradient = LinearGradient(
-        colors: [.pink, .purple, .teal],
-        startPoint: .leading, endPoint: .trailing
-    )
+    private let gradient = LinearGradient.brand
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -88,7 +85,7 @@ struct AboutView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+            .cardBackground()
             .padding(.horizontal, 32)
 
             Spacer(minLength: 0)

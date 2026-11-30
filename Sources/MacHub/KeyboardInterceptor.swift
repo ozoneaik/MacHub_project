@@ -4,7 +4,7 @@ import CoreGraphics
 /// ดักจับการกดปุ่มคีย์บอร์ดทั้งระบบด้วย CGEventTap
 /// (ต้องได้สิทธิ์ Accessibility ก่อน ไม่งั้น tapCreate จะคืนค่า nil)
 @MainActor
-final class KeyboardInterceptor {
+final class KeyboardInterceptor: ObservableObject {
     /// เรียกเมื่อมีการกดปุ่ม คืนค่า true = "กลืน" event ไม่ให้แอปอื่นเห็น
     var onKeyDown: (@MainActor (CGKeyCode, CGEventFlags) -> Bool)?
     /// true = กลืนทุกปุ่ม รวมปุ่มเสียง/ความสว่าง (ใช้ตอนล็อกเพื่อทำความสะอาดคีย์บอร์ด)
@@ -13,7 +13,8 @@ final class KeyboardInterceptor {
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
 
-    var isRunning: Bool { tap != nil }
+    /// ดักคีย์บอร์ดได้แล้ว (= ได้สิทธิ์ Accessibility) — หน้าจอ observe ค่านี้ได้ ไม่ต้อง poll
+    @Published private(set) var isRunning = false
 
     /// เริ่มดักคีย์บอร์ด คืนค่า false ถ้ายังไม่ได้สิทธิ์ Accessibility
     func start() -> Bool {
@@ -45,6 +46,7 @@ final class KeyboardInterceptor {
         CGEvent.tapEnable(tap: tap, enable: true)
 
         self.tap = tap
+        isRunning = true
         self.runLoopSource = source
         return true
     }
