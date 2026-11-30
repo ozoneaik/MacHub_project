@@ -45,12 +45,21 @@ public struct ChargeConfig: Codable, Equatable {
         self.preventSleep = preventSleep
     }
 
+    // ช่วงค่าที่ยอมรับ — ใช้ทั้งตอน sanitize และใน UI ของแอป
+    public static let limitRange = 50...95
+    public static let dischargeRange = 20...95
+    public static let heatRange = 30...50
+    /// แบตลดลงกี่ % จาก limit แล้วชาร์จต่อ
+    public static let resumeGap = 3
+    /// เย็นลงกี่ °C จาก heatLimit แล้วชาร์จต่อ
+    public static let heatGap = 2.0
+
     /// บีบค่าให้อยู่ในช่วงที่ปลอดภัย (ตัวช่วยเรียกก่อนบันทึกเสมอ)
     public func sanitized() -> ChargeConfig {
         var config = self
-        config.limit = limit <= 0 || limit >= 100 ? 0 : min(max(limit, 50), 95)
-        config.dischargeTarget = dischargeTarget.map { min(max($0, 20), 95) }
-        config.heatLimit = heatLimit <= 0 ? 0 : min(max(heatLimit, 30), 50)
+        config.limit = limit <= 0 || limit >= 100 ? 0 : limit.clamped(to: Self.limitRange)
+        config.dischargeTarget = dischargeTarget.map { $0.clamped(to: Self.dischargeRange) }
+        config.heatLimit = heatLimit <= 0 ? 0 : heatLimit.clamped(to: Self.heatRange)
         return config
     }
 
@@ -58,7 +67,7 @@ public struct ChargeConfig: Codable, Equatable {
 }
 
 /// สถานะล่าสุดที่ daemon รายงาน
-public struct ChargeStatus: Codable {
+public struct ChargeStatus: Codable, Equatable {
     public var percent: Int
     public var onAC: Bool
     public var isCharging: Bool       // แบตกำลังรับไฟจริง (ตามที่ระบบรายงาน)
@@ -98,4 +107,8 @@ public extension JSONDecoder {
         decoder.dateDecodingStrategy = .iso8601
         return decoder
     }()
+}
+
+private extension Int {
+    func clamped(to range: ClosedRange<Int>) -> Int { Swift.min(Swift.max(self, range.lowerBound), range.upperBound) }
 }

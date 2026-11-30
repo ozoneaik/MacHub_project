@@ -31,12 +31,10 @@ final class CleaningLock {
         NSApp.activate(ignoringOtherApps: true)
         windows.first?.makeKey()
 
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.state.now = Date()
-                if self.state.now >= self.state.endDate { self.stop() }
-            }
+        timer = Timer.repeatingOnMain(every: 0.5) { [weak self] in
+            guard let self else { return }
+            state.now = Date()
+            if state.now >= state.endDate { stop() }
         }
     }
 

@@ -26,7 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // status bar + เมนู
     private var statusItem: NSStatusItem!
-    private let createBy = NSMenuItem(title: "สร้างโดย : ozoneaik", action: nil, keyEquivalent: "")
     private let hottestMenuItem = NSMenuItem(title: "จุดที่ร้อนที่สุด: --", action: nil, keyEquivalent: "")
     private let cpuMenuItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let gpuMenuItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -41,7 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let actionsSeparator = NSMenuItem.separator()
     private var accessibilityMenuItem: NSMenuItem!
 
-    private var statsTimer: Timer?
+    // ไอคอนบน status bar สร้างครั้งเดียว
+    private let normalIcon = NSImage(systemSymbolName: "thermometer.medium", accessibilityDescription: "MacHub")
+    private let hotIcon = NSImage(systemSymbolName: "flame.fill", accessibilityDescription: "MacHub")
+
+    /// ค่าที่อ่านล่าสุด — เมนูใช้ตอนเปิด (ไม่ต้องสร้างเมนูใหม่ทุก 2 วินาทีทั้งที่ไม่มีใครดู)
+    private var snapshot: SystemMonitor.Snapshot?
     private var permissionTimer: Timer?
     private var settingsObserver: AnyCancellable?
 
@@ -73,7 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             clipboard.stop()
             clipboardPanel.hide()
         }
-        refreshStats()
+        // รายการในเมนูจะอัปเดตเองตอนเปิดเมนู → ตรงนี้วาด status bar ใหม่พอ
+        renderStatusButton()
     }
 
     // MARK: - Status bar
@@ -81,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "thermometer.medium", accessibilityDescription: "MacHub")
+            button.image = normalIcon
             button.imagePosition = .imageLeading
             // ตัวเลขความกว้างเท่ากัน เวลาเลขเปลี่ยนจะได้ไม่กระตุก
             button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -89,41 +94,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let menu = NSMenu()
-        // บรรทัดข้อมูล (ไม่ต้องคลิกได้)
-        for item in [hottestMenuItem, cpuMenuItem, gpuMenuItem, otherTempMenuItem, ramMenuItem, batteryStatusMenuItem] {
-            item.isEnabled = false
-        }
-        setIcon(hottestMenuItem, "flame.fill")
-        setIcon(cpuMenuItem, "cpu")
-        setIcon(gpuMenuItem, "square.stack.3d.up.fill")
-        setIcon(otherTempMenuItem, "thermometer.low")
-        setIcon(allSensorsMenuItem, "list.bullet")
-        setIcon(ramMenuItem, "memorychip")
-        setIcon(batteryStatusMenuItem, SettingsSection.battery.icon)
+        menu.delegate = self
+        addInfoItems(to: menu)
+        addActionItems(to: menu)
+        addFooterItems(to: menu)
+        statusItem.menu = menu
+    }
 
+    /// บรรทัดข้อมูล (ไม่ต้องคลิกได้)
+    private func addInfoItems(to menu: NSMenu) {
+        let rows: [(NSMenuItem, String)] = [
+            (hottestMenuItem, "flame.fill"),
+            (cpuMenuItem, "cpu"),
+            (gpuMenuItem, "square.stack.3d.up.fill"),
+            (otherTempMenuItem, "thermometer.low"),
+            (allSensorsMenuItem, "list.bullet"),
+            (ramMenuItem, "memorychip"),
+            (batteryStatusMenuItem, SettingsSection.battery.icon),
+        ]
+        for (item, symbol) in rows {
+            item.isEnabled = item === allSensorsMenuItem
+            setIcon(item, symbol)
+        }
         allSensorsMenuItem.submenu = NSMenu()
-        menu.addItem(hottestMenuItem)
-        menu.addItem(cpuMenuItem)
-        menu.addItem(gpuMenuItem)
-        menu.addItem(otherTempMenuItem)
-        menu.addItem(allSensorsMenuItem)
+
+        for item in [hottestMenuItem, cpuMenuItem, gpuMenuItem, otherTempMenuItem, allSensorsMenuItem] {
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
         menu.addItem(ramMenuItem)
         menu.addItem(.separator())
         menu.addItem(batteryStatusMenuItem)
         menu.addItem(batterySeparator)
+    }
 
-        // ปุ่มใช้งานด่วน (ซ่อนเมื่อปิด feature ในหน้าตั้งค่า)
-        clipboardMenuItem = makeItem("เปิดประวัติ Clipboard  (⌘⇧V)", #selector(openClipboard),
+    /// ปุ่มใช้งานด่วน (ซ่อนเมื่อปิด feature ในหน้าตั้งค่า)
+    private func addActionItems(to menu: NSMenu) {
+        clipboardMenuItem = makeItem("เปิดประวัติ Clipboard  (\(HotKey.clipboard.display))", #selector(openClipboard),
                                      icon: SettingsSection.clipboard.icon)
-        colorPickerMenuItem = makeItem("เลือกสีจากหน้าจอ  (⌘⌥C)", #selector(pickColor),
+        colorPickerMenuItem = makeItem("เลือกสีจากหน้าจอ  (\(HotKey.colorPicker.display))", #selector(pickColor),
                                        icon: SettingsSection.colorPicker.icon)
         cleaningLockMenuItem = makeItem("", #selector(startCleaningLock), icon: SettingsSection.cleaningLock.icon)
         menu.addItem(clipboardMenuItem)
         menu.addItem(colorPickerMenuItem)
         menu.addItem(cleaningLockMenuItem)
         menu.addItem(actionsSeparator)
+    }
 
+    private func addFooterItems(to menu: NSMenu) {
         // แสดงเฉพาะตอนยังไม่ได้สิทธิ์ (กดแล้วไปหน้าตั้งค่า)
         accessibilityMenuItem = makeItem("ยังไม่ได้สิทธิ์ Accessibility", #selector(openGeneralSettings),
                                          icon: "exclamationmark.triangle.fill")
@@ -131,13 +149,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(makeItem("ตั้งค่า…", #selector(openSettings), key: ",", icon: SettingsSection.general.icon))
         menu.addItem(makeItem("ออกจาก MacHub", #selector(quit), key: "q", icon: "power"))
         menu.addItem(.separator())
+
+        let createBy = NSMenuItem(title: "สร้างโดย : ozoneaik", action: nil, keyEquivalent: "")
         let createByView = GradientTextView(text: createBy.title, fontSize: 32)
         createByView.onClick = { [weak self] in self?.about.show() }
         createBy.view = createByView
         menu.addItem(createBy)
-
-        statusItem.menu = menu
-        updateMenuStates()
     }
 
     private func makeItem(_ title: String, _ action: Selector, key: String = "", icon: String) -> NSMenuItem {
@@ -170,7 +187,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - แบต
 
     private func updateBatteryMenu() {
-        battery.refresh()
         var title = battery.statusLine
         if battery.config.isLimitOn { title += " · จำกัด \(battery.config.limit)%" }
         batteryStatusMenuItem.title = title
@@ -188,34 +204,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startStatsTimer() {
         refreshStats()
-        statsTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.refreshStats()
-            }
-        }
+        Timer.repeatingOnMain(every: AppConstants.refreshInterval) { [weak self] in self?.refreshStats() }
     }
 
+    /// ทุก 2 วินาที: อ่านค่าใหม่ แต่วาดแค่ status bar (เมนูวาดตอนเปิด)
     private func refreshStats() {
-        let snapshot = monitor.read()
+        snapshot = monitor.read()
+        battery.refresh()  // หน้าตั้งค่าแบตใช้ค่านี้ด้วย
+        renderStatusButton()
+    }
+
+    /// status bar: แสดงค่าของจุดที่ร้อนที่สุด เช่น " 45°C  9.4/16G" (เลือกได้ในหน้าตั้งค่า)
+    private func renderStatusButton() {
+        guard let snapshot, let button = statusItem.button else { return }
         let hottest = snapshot.hottest
 
-        // ---- status bar: แสดงค่าของจุดที่ร้อนที่สุด เช่น " 45°C  9.4/16G" (เลือกได้ในหน้าตั้งค่า) ----
         var barParts: [String] = []
         if settings.showTemperatureInBar {
-            barParts.append(hottest.map { String(format: "%.0f°C", $0.value) } ?? "--°C")
+            barParts.append(hottest?.value.celsiusText(decimals: 0) ?? "--°C")
         }
         if settings.showRAMInBar {
             barParts.append(String(format: "%.1f/%.0fG", snapshot.ramUsedGB, snapshot.ramTotalGB))
         }
-        statusItem.button?.title = barParts.isEmpty ? "" : " " + barParts.joined(separator: "  ")
-        statusItem.button?.toolTip = hottest.map { "จุดที่ร้อนที่สุด: \($0.name) \(format($0.value))" }
+        let title = barParts.isEmpty ? "" : " " + barParts.joined(separator: "  ")
+        let toolTip = hottest.map { "จุดที่ร้อนที่สุด: \($0.name) \($0.value.celsiusText())" }
+        let image = (hottest?.value ?? 0) >= AppConstants.hotThreshold ? hotIcon : normalIcon
 
-        // ร้อนเกิน 85°C → เปลี่ยนไอคอนเป็นเปลวไฟ
-        let symbol = (hottest?.value ?? 0) >= 85 ? "flame.fill" : "thermometer.medium"
-        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "MacHub")
+        // ตั้งเฉพาะตอนเปลี่ยน → menu bar ไม่ต้อง layout ใหม่ทุกรอบ
+        if button.title != title { button.title = title }
+        if button.toolTip != toolTip { button.toolTip = toolTip }
+        if button.image !== image { button.image = image }
+    }
 
-        // ---- เมนู: รายละเอียด ----
-        hottestMenuItem.title = hottest.map { "จุดที่ร้อนที่สุด: \($0.name)  \(format($0.value))" }
+    /// รายละเอียดในเมนู (เรียกตอนเปิดเมนู)
+    private func renderMenuDetails(_ snapshot: SystemMonitor.Snapshot) {
+        hottestMenuItem.title = snapshot.hottest.map { "จุดที่ร้อนที่สุด: \($0.name)  \($0.value.celsiusText())" }
             ?? "จุดที่ร้อนที่สุด: อ่านไม่ได้"
 
         cpuMenuItem.title = summaryLine("CPU", snapshot: snapshot) { $0.isCPU }
@@ -226,32 +249,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // แบต / SSD / Wi-Fi รวมในบรรทัดเดียว
         let extras: [(String, SensorCategory)] = [("แบต", .battery), ("SSD", .ssd), ("Wi-Fi", .wifi)]
         let extraParts = extras.compactMap { label, category in
-            snapshot.hottest(where: { $0 == category }).map { "\(label) \(format($0.value))" }
+            snapshot.hottest(where: { $0 == category }).map { "\(label) \($0.value.celsiusText())" }
         }
         otherTempMenuItem.title = extraParts.joined(separator: "   ")
         otherTempMenuItem.isHidden = extraParts.isEmpty
 
-        // เมนูย่อย: รายการเซ็นเซอร์ทั้งหมด (จุดที่ร้อนที่สุดมีไอคอนเปลวไฟ)
-        let submenu = allSensorsMenuItem.submenu ?? NSMenu()
-        submenu.removeAllItems()
-        for sensor in snapshot.sensors {
-            let item = NSMenuItem(title: "\(sensor.name)    \(format(sensor.value))", action: nil, keyEquivalent: "")
-            item.isEnabled = false
-            if sensor.key == hottest?.key { setIcon(item, "flame.fill") }
-            submenu.addItem(item)
-        }
-        allSensorsMenuItem.isHidden = snapshot.sensors.isEmpty
+        renderSensorSubmenu(snapshot)
 
         let ramPercent = snapshot.ramTotalGB > 0 ? snapshot.ramUsedGB / snapshot.ramTotalGB * 100 : 0
         ramMenuItem.title = String(
             format: "RAM: ใช้ %.2f GB จาก %.0f GB (%.0f%%)",
             snapshot.ramUsedGB, snapshot.ramTotalGB, ramPercent
         )
+    }
 
-        updateBatteryMenu()
-
-        // เช็คสถานะสิทธิ์ไปด้วย (เผื่อผู้ใช้เพิ่งไปกดอนุญาต)
-        updateMenuStates()
+    /// เมนูย่อย: รายการเซ็นเซอร์ทั้งหมด (จุดที่ร้อนที่สุดมีไอคอนเปลวไฟ)
+    private func renderSensorSubmenu(_ snapshot: SystemMonitor.Snapshot) {
+        let submenu = allSensorsMenuItem.submenu ?? NSMenu()
+        submenu.removeAllItems()
+        let hottestKey = snapshot.hottest?.key
+        for sensor in snapshot.sensors {
+            let item = NSMenuItem(title: "\(sensor.name)    \(sensor.value.celsiusText())", action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            if sensor.key == hottestKey { item.image = hotIcon }
+            submenu.addItem(item)
+        }
+        allSensorsMenuItem.isHidden = snapshot.sensors.isEmpty
     }
 
     /// เช่น "CPU  เฉลี่ย 43.6°C · สูงสุด 44.9°C"
@@ -259,11 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                              where include: (SensorCategory) -> Bool) -> String {
         guard let average = snapshot.average(where: include),
               let hottest = snapshot.hottest(where: include) else { return "" }
-        return "\(label)  เฉลี่ย \(format(average)) · สูงสุด \(format(hottest.value))"
-    }
-
-    private func format(_ celsius: Double) -> String {
-        String(format: "%.1f°C", celsius)
+        return "\(label)  เฉลี่ย \(average.celsiusText()) · สูงสุด \(hottest.value.celsiusText())"
     }
 
     // MARK: - คีย์บอร์ด
@@ -272,30 +291,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyboard.onKeyDown = { [weak self] keyCode, flags in
             guard let self else { return false }
 
-            // 1) Cmd+Shift+V → เปิด/ปิดประวัติ clipboard
-            let isClipboardHotKey = keyCode == KeyCode.v
-                && flags.contains(.maskCommand)
-                && flags.contains(.maskShift)
-                && !flags.contains(.maskControl)
-                && !flags.contains(.maskAlternate)
-            if isClipboardHotKey && self.settings.clipboardEnabled {
-                self.clipboardPanel.toggle()
+            // คีย์ลัด: (ปุ่ม, เปิดใช้อยู่ไหม, ทำอะไร)
+            let hotKeys: [(HotKey, Bool, () -> Void)] = [
+                (.clipboard, settings.clipboardEnabled, { self.clipboardPanel.toggle() }),
+                (.colorPicker, settings.colorPickerEnabled, { self.colorPicker.pick() }),
+            ]
+            if let (_, _, action) = hotKeys.first(where: { $0.0.matches(keyCode, flags) && $0.1 }) {
+                action()
                 return true
             }
 
-            // 2) Cmd+Option+C → เลือกสีจากหน้าจอ
-            let isColorPickerHotKey = keyCode == KeyCode.c
-                && flags.contains(.maskCommand)
-                && flags.contains(.maskAlternate)
-                && !flags.contains(.maskShift)
-                && !flags.contains(.maskControl)
-            if isColorPickerHotKey && self.settings.colorPickerEnabled {
-                self.colorPicker.pick()
-                return true
-            }
-
-            // 3) ถ้าหน้าต่าง clipboard เปิดอยู่ ให้มันจัดการ ↑ ↓ ⏎ esc
-            return self.clipboardPanel.isVisible && self.clipboardPanel.handleKey(keyCode)
+            // ถ้าหน้าต่าง clipboard เปิดอยู่ ให้มันจัดการ ↑ ↓ ⏎ esc
+            return clipboardPanel.isVisible && clipboardPanel.handleKey(keyCode)
         }
 
         startKeyboardWhenAllowed()
@@ -303,20 +310,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// เริ่มดักคีย์บอร์ด ถ้ายังไม่ได้สิทธิ์จะลองใหม่ทุก 2 วินาทีจนกว่าผู้ใช้จะอนุญาต
     private func startKeyboardWhenAllowed() {
-        if Permissions.isAccessibilityTrusted(prompt: true) && keyboard.start() {
-            updateMenuStates()
-            return
-        }
+        if Permissions.isAccessibilityTrusted(prompt: true) && keyboard.start() { return }
 
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if Permissions.isAccessibilityTrusted(prompt: false) && self.keyboard.start() {
-                    self.permissionTimer?.invalidate()
-                    self.permissionTimer = nil
-                }
-                self.updateMenuStates()
-            }
+        permissionTimer = Timer.repeatingOnMain(every: 2) { [weak self] in
+            guard let self, Permissions.isAccessibilityTrusted(prompt: false), keyboard.start() else { return }
+            permissionTimer?.invalidate()
+            permissionTimer = nil
         }
     }
 
@@ -332,22 +331,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func startCleaningLock() {
-        guard settings.cleaningLockEnabled else { return }
-        // ล็อกได้ต้องดักคีย์บอร์ดได้ก่อน
-        guard keyboard.isRunning else {
-            let alert = NSAlert()
-            alert.messageText = "ยังล็อกคีย์บอร์ดไม่ได้"
-            alert.informativeText = "ต้องอนุญาตสิทธิ์ Accessibility ให้ MacHub ก่อน"
-            alert.addButton(withTitle: "เปิด System Settings")
-            alert.addButton(withTitle: "ยกเลิก")
-            NSApp.activate(ignoringOtherApps: true)
-            if alert.runModal() == .alertFirstButtonReturn { Permissions.openAccessibilitySettings() }
-            return
-        }
+        guard settings.cleaningLockEnabled,
+              Permissions.requireAccessibility(granted: keyboard.isRunning, title: "ยังล็อกคีย์บอร์ดไม่ได้")
+        else { return }
         cleaningLock.start()
     }
 
     @objc private func quit() {
         NSApp.terminate(nil)
+    }
+}
+
+// MARK: - เปิดเมนู → วาดรายละเอียดด้วยค่าล่าสุด
+
+extension AppDelegate: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === statusItem.menu else { return }
+        if let snapshot { renderMenuDetails(snapshot) }
+        updateBatteryMenu()
+        updateMenuStates()
     }
 }

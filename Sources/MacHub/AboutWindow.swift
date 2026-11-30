@@ -3,29 +3,17 @@ import SwiftUI
 
 /// หน้าต่าง "About me" (เปิดจากชื่อผู้สร้างท้ายเมนู)
 @MainActor
-final class AboutWindowController: NSObject {
-    private var window: NSWindow?
+final class AboutWindowController {
+    private let window = HostingWindow(
+        title: "About me",
+        size: CGSize(width: 420, height: 600),
+        style: [.titled, .closable, .fullSizeContentView],
+        configure: { $0.titlebarAppearsTransparent = true },
+        content: { AboutView() }
+    )
 
     func show() {
-        let window = self.window ?? makeWindow()
-        self.window = window
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    private func makeWindow() -> NSWindow {
-        let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 420, height: 600),
-            styleMask: [.titled, .closable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "About me"
-        window.titlebarAppearsTransparent = true
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: AboutView())
-        window.center()
-        return window
+        window.show()
     }
 }
 
@@ -43,8 +31,8 @@ struct AboutView: View {
     private let features = [
         ("thermometer.medium", "ดูอุณหภูมิ CPU / GPU และ RAM"),
         ("battery.75percent", "จำกัดการชาร์จแบต"),
-        ("doc.on.clipboard", "ประวัติ Clipboard (⌘⇧V)"),
-        ("eyedropper", "เลือกสีจากหน้าจอ (⌘⌥C)"),
+        ("doc.on.clipboard", "ประวัติ Clipboard (\(HotKey.clipboard.display))"),
+        ("eyedropper", "เลือกสีจากหน้าจอ (\(HotKey.colorPicker.display))"),
         ("keyboard", "ล็อกคีย์บอร์ดเพื่อทำความสะอาด"),
     ]
 

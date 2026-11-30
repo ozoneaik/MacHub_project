@@ -16,6 +16,19 @@ enum Permissions {
         open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
     }
 
+    /// ฟีเจอร์ที่ต้องดักคีย์บอร์ด: ยังไม่ได้สิทธิ์ → ถามว่าจะเปิด System Settings ไหม แล้วคืน false
+    static func requireAccessibility(granted: Bool, title: String) -> Bool {
+        guard !granted else { return true }
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = "ต้องอนุญาตสิทธิ์ Accessibility ให้ MacHub ก่อน"
+        alert.addButton(withTitle: "เปิด System Settings")
+        alert.addButton(withTitle: "ยกเลิก")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { openAccessibilitySettings() }
+        return false
+    }
+
     private static func open(_ urlString: String) {
         if let url = URL(string: urlString) {
             NSWorkspace.shared.open(url)

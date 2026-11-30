@@ -182,8 +182,8 @@ final class ChargeDaemon {
     private var powerNotifier: io_object_t = 0
     private var powerNotifyPort: IONotificationPortRef?
 
-    private let resumeGap = 3  // ชาร์จต่อเมื่อลดลงต่ำกว่า limit กี่ %
-    private let heatGap = 2.0  // ชาร์จต่อเมื่อเย็นลงกี่ °C
+    private let resumeGap = ChargeConfig.resumeGap  // ชาร์จต่อเมื่อลดลงต่ำกว่า limit กี่ %
+    private let heatGap = ChargeConfig.heatGap  // ชาร์จต่อเมื่อเย็นลงกี่ °C
 
     init(switches: SMCSwitches) {
         self.switches = switches

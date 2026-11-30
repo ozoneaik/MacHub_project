@@ -63,7 +63,7 @@ final class ColorPickerState: ObservableObject {
     @Published var copiedText: String?  // แสดง "✓" ข้างปุ่มที่เพิ่งกด
 
     private let maxHistory = 12
-    private let historyKey = "colorHistory"
+    private let historyKey = AppSettings.Key.colorHistory.rawValue
 
     init() {
         let saved = UserDefaults.standard.stringArray(forKey: historyKey) ?? []
@@ -108,7 +108,7 @@ final class EscClosablePanel: NSPanel {
 @MainActor
 final class ColorPickerController {
     private let sampler = NSColorSampler()
-    private let state = ColorPickerState()
+    let state = ColorPickerState()
     private var panel: EscClosablePanel?
     private var isSampling = false
 
@@ -132,8 +132,6 @@ final class ColorPickerController {
             }
         }
     }
-
-    var historyCount: Int { state.history.count }
 
     func clearHistory() {
         state.clearHistory()
@@ -214,7 +212,7 @@ struct ColorPickerView: View {
             Button {
                 onPickAgain()
             } label: {
-                Label("เลือกสีใหม่  (⌘⌥C)", systemImage: "eyedropper")
+                Label("เลือกสีใหม่  (\(HotKey.colorPicker.display))", systemImage: "eyedropper")
             }
         }
         .padding(16)

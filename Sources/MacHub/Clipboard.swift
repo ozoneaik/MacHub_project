@@ -86,18 +86,12 @@ final class ClipboardManager: ObservableObject {
         lastChangeCount = pasteboard.changeCount
     }
 
-    var isRunning: Bool { timer != nil }
-
     func start() {
         guard timer == nil else { return }
         // ข้ามสิ่งที่ copy ไว้ตอนปิด feature อยู่
         lastChangeCount = pasteboard.changeCount
         // macOS ไม่มี event แจ้งเตือนเมื่อ clipboard เปลี่ยน จึงต้องเช็คเป็นระยะ (ทุกแอปก็ทำแบบนี้)
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.checkPasteboard()
-            }
-        }
+        timer = Timer.repeatingOnMain(every: 0.5) { [weak self] in self?.checkPasteboard() }
     }
 
     func stop() {

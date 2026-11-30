@@ -1,5 +1,6 @@
 import AppKit
 import SMCKit
+import SwiftUI
 
 /// คุยกับตัวช่วยจัดการแบต (MacHubChargeHelper)
 ///
@@ -40,9 +41,10 @@ final class BatteryManager: ObservableObject {
         }
         if let data = FileManager.default.contents(atPath: ChargeHelperInfo.statusPath),
            let status = try? JSONDecoder.charge.decode(ChargeStatus.self, from: data) {
-            self.status = status
-        } else {
-            status = nil
+            // ตั้งค่าเฉพาะตอนเปลี่ยน → หน้าตั้งค่าแบตไม่ต้องวาดใหม่ทุก 2 วินาที
+            if status != self.status { self.status = status }
+        } else if self.status != nil {
+            self.status = nil
         }
     }
 
@@ -61,6 +63,12 @@ final class BatteryManager: ObservableObject {
 
     // MARK: - เปลี่ยนค่าตั้ง
 
+    /// Binding สำหรับ UI: อ่านจาก config, เขียนผ่าน update (สั่งตัวช่วย)
+    func binding<T>(_ keyPath: WritableKeyPath<ChargeConfig, T>) -> Binding<T> {
+        Binding(get: { self.config[keyPath: keyPath] },
+                set: { value in self.update { $0[keyPath: keyPath] = value } })
+    }
+
     func update(_ change: (inout ChargeConfig) -> Void) {
         var newConfig = config
         change(&newConfig)
@@ -71,7 +79,7 @@ final class BatteryManager: ObservableObject {
             errorMessage = "ต้องติดตั้งตัวช่วยก่อน"
             return
         }
-        guard let data = try? JSONEncoder().encode(newConfig) else { return }
+        guard let data = try? JSONEncoder.charge.encode(newConfig) else { return }
         let result = runHelperWithSudo(["set", String(decoding: data, as: UTF8.self)])
         if result.ok {
             config = newConfig
@@ -140,9 +148,10 @@ final class BatteryManager: ObservableObject {
 
     /// MacHub รุ่นก่อนจำ % ไว้ใน UserDefaults → ย้ายไปไว้ในค่าตั้งของตัวช่วย
     private func migrateOldLimit() {
-        let oldLimit = UserDefaults.standard.integer(forKey: "chargeLimit")
+        let key = AppSettings.Key.legacyChargeLimit.rawValue
+        let oldLimit = UserDefaults.standard.integer(forKey: key)
         guard oldLimit > 0 else { return }
-        UserDefaults.standard.removeObject(forKey: "chargeLimit")
+        UserDefaults.standard.removeObject(forKey: key)
         refresh()
         update { $0.limit = oldLimit }
     }
@@ -203,7 +212,7 @@ final class BatteryManager: ObservableObject {
             text += "เสียบสาย · ไม่ได้ชาร์จ"
         }
         if let temperature = status.temperature {
-            text += String(format: " · %.1f°C", temperature)
+            text += " · " + temperature.celsiusText()
         }
         return text
     }

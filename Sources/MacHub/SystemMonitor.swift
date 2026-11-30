@@ -173,7 +173,7 @@ final class TemperatureReader {
     }
 
     private func isValid(_ value: Double) -> Bool {
-        value > 5 && value < 130
+        AppConstants.isValidCelsius(value)
     }
 }
 
@@ -248,7 +248,7 @@ final class HIDTemperatureReader {
             let value = getFloatValue(event, Int32(temperatureEventType << 16))
             Unmanaged<AnyObject>.fromOpaque(event).release()
 
-            guard value > 5, value < 130 else { continue }
+            guard AppConstants.isValidCelsius(value) else { continue }
             let category: SensorCategory = name.contains("tdie") ? .cpuPerformance : .other
             result.append(TemperatureSensor(key: name, name: name, category: category, value: value))
         }
