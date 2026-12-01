@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let keyboard = KeyboardInterceptor()
     private lazy var cleaningLock = CleaningLock(keyboard: keyboard)
     private let colorPicker = ColorPickerController()
+    private let shortcuts = ShortcutsWindowController()
     private let battery = BatteryManager()
     private let about = AboutWindowController()
     private let settings = AppSettings.shared
@@ -95,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch action {
         case .openClipboard: clipboardPanel.show()
         case .pickColor: pickColor()
+        case .showShortcuts: shortcuts.show()
         case .startCleaningLock: startCleaningLock()
         case .openSettings(let section): settingsWindow.show(section)
         case .showAbout: about.show()
@@ -159,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let hotKeys: [(HotKey, Bool, () -> Void)] = [
                 (.clipboard, settings.isEnabled(.clipboard), { self.clipboardPanel.toggle() }),
                 (.colorPicker, settings.isEnabled(.colorPicker), { self.colorPicker.pick() }),
+                (.shortcuts, true, { self.shortcuts.show() }),  // หน้าคีย์ลัด เปิดใช้เสมอ
             ]
             if let (_, _, action) = hotKeys.first(where: { $0.0.matches(keyCode, flags) && $0.1 }) {
                 action()

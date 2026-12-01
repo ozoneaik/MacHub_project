@@ -70,6 +70,7 @@ struct HotKey {
 
     static let clipboard = HotKey(keyCode: KeyCode.v, modifiers: [.maskCommand, .maskShift], display: "⌘⇧V")
     static let colorPicker = HotKey(keyCode: KeyCode.c, modifiers: [.maskCommand, .maskAlternate], display: "⌘⌥C")
+    static let shortcuts = HotKey(keyCode: KeyCode.k, modifiers: [.maskCommand, .maskAlternate], display: "⌘⌥K")
 }
 
 extension Double {

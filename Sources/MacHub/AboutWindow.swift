@@ -34,6 +34,7 @@ struct AboutView: View {
         ("doc.on.clipboard", "ประวัติ Clipboard (\(HotKey.clipboard.display))"),
         ("eyedropper", "เลือกสีจากหน้าจอ (\(HotKey.colorPicker.display))"),
         ("keyboard", "ล็อกคีย์บอร์ดเพื่อทำความสะอาด"),
+        ("command", "สรุปคีย์ลัดของ Mac (\(HotKey.shortcuts.display))"),
     ]
 
     private let gradient = LinearGradient.brand

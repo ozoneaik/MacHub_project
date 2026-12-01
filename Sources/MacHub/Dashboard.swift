@@ -38,7 +38,7 @@ final class DashboardModel: ObservableObject {
 
 /// สิ่งที่ปุ่มใน dashboard สั่ง (AppDelegate ปิด popover ให้ก่อนทุกครั้ง)
 enum DashboardAction {
-    case openClipboard, pickColor, startCleaningLock
+    case openClipboard, pickColor, startCleaningLock, showShortcuts
     case openSettings(SettingsSection?)
     case showAbout, quit
 }
@@ -195,7 +195,9 @@ private struct QuickActions: View {
                         action: .pickColor),
             QuickAction(section: .cleaningLock, title: "ล็อกคีย์บอร์ด",
                         detail: AppSettings.durationText(settings.cleaningLockDuration), action: .startCleaningLock),
-        ].filter { settings.isEnabled($0.section) }
+            QuickAction(icon: "command", color: .indigo, title: "คีย์ลัด Mac", detail: HotKey.shortcuts.display,
+                        action: .showShortcuts),
+        ].filter { $0.section.map { settings.isEnabled($0) } ?? true }
 
         if !items.isEmpty {
             HStack(spacing: 8) {
@@ -208,10 +210,27 @@ private struct QuickActions: View {
 }
 
 private struct QuickAction {
-    let section: SettingsSection
+    let icon: String
+    let color: Color
     let title: String
     let detail: String
     let action: DashboardAction
+    /// หมวดในหน้าตั้งค่า (ปิดหมวดนี้ = ซ่อนปุ่ม) nil = แสดงเสมอ
+    var section: SettingsSection?
+
+    /// ปุ่มของฟีเจอร์ที่มีหน้าตั้งค่า → ใช้ไอคอน/สีของหมวดนั้น
+    init(section: SettingsSection, title: String, detail: String, action: DashboardAction) {
+        self.init(icon: section.icon, color: section.color, title: title, detail: detail, action: action)
+        self.section = section
+    }
+
+    init(icon: String, color: Color, title: String, detail: String, action: DashboardAction) {
+        self.icon = icon
+        self.color = color
+        self.title = title
+        self.detail = detail
+        self.action = action
+    }
 }
 
 private struct QuickActionButton: View {
@@ -221,9 +240,9 @@ private struct QuickActionButton: View {
     var body: some View {
         Button(action: tap) {
             VStack(spacing: 4) {
-                Image(systemName: item.section.icon)
+                Image(systemName: item.icon)
                     .font(.system(size: 18))
-                    .foregroundStyle(item.section.color)
+                    .foregroundStyle(item.color)
                 Text(item.title).font(.caption)
                 Text(item.detail).font(.caption2).foregroundStyle(.secondary)
             }

@@ -9,4 +9,5 @@ enum KeyCode {
     static let upArrow: CGKeyCode = 126
     static let c: CGKeyCode = 8
     static let v: CGKeyCode = 9
+    static let k: CGKeyCode = 40
 }

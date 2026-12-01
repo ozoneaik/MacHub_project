@@ -196,6 +196,7 @@ private struct GeneralSettingsView: View {
             Section("ปุ่มลัด") {
                 LabeledContent("เปิดประวัติ Clipboard", value: HotKey.clipboard.display)
                 LabeledContent("เลือกสีจากหน้าจอ", value: HotKey.colorPicker.display)
+                LabeledContent("ดูคีย์ลัดของ Mac", value: HotKey.shortcuts.display)
             }
             Section {
                 Button("เกี่ยวกับผู้สร้าง…") { context.showAbout() }
@@ -241,7 +242,7 @@ private struct PermissionSection: View {
                 Spacer()
                 Button("เปิด System Settings") { Permissions.openAccessibilitySettings() }
             }
-            caption("ต้องใช้สำหรับปุ่มลัด (\(HotKey.clipboard.display), \(HotKey.colorPicker.display)) และการล็อกคีย์บอร์ด")
+            caption("ต้องใช้สำหรับปุ่มลัด (\(HotKey.clipboard.display), \(HotKey.colorPicker.display), \(HotKey.shortcuts.display)) และการล็อกคีย์บอร์ด")
         } header: {
             Text("สิทธิ์")
         }
