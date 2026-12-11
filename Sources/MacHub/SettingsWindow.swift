@@ -200,13 +200,7 @@ private struct GeneralSettingsView: View {
                 .classicRow()
             }
             PermissionSection(keyboard: context.keyboard)
-            ClassicSection(header: "ปุ่มลัด") {
-                ClassicValueRow(title: "เปิดประวัติ Clipboard", value: HotKey.clipboard.display)
-                ClassicDivider()
-                ClassicValueRow(title: "เลือกสีจากหน้าจอ", value: HotKey.colorPicker.display)
-                ClassicDivider()
-                ClassicValueRow(title: "ดูคีย์ลัดของ Mac", value: HotKey.shortcuts.display)
-            }
+            HotKeySettingsSection(keyboard: context.keyboard)
             ClassicSection {
                 Button { context.showAbout() } label: {
                     HStack {

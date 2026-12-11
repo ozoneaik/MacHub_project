@@ -19,7 +19,7 @@ struct MacShortcut: Identifiable {
 
     /// คีย์ลัดของ MacHub เอง (ดึงจาก HotKey → แก้คีย์ที่เดียว หน้านี้เปลี่ยนตาม)
     init(hotKey: HotKey, _ title: String) {
-        keys = hotKey.display.map(String.init)  // "⌘⇧V" → ["⌘", "⇧", "V"]
+        keys = KeyNames.symbols(for: hotKey.modifiers) + [KeyNames.name(for: hotKey.keyCode)]  // ["⇧", "⌘", "V"]
         self.title = title
         note = nil
     }
@@ -50,7 +50,10 @@ struct ShortcutCategory: Identifiable {
 
 /// รายการคีย์ลัดทั้งหมด — อยากเพิ่ม/แก้ ให้แก้ในหมวดด้านล่าง
 enum ShortcutCatalog {
-    static let all = [basics, screenshot, typing, windows, finder, system, machub]
+    /// คำนวณใหม่ทุกครั้ง → หมวด MacHub แสดงคีย์ลัดล่าสุดที่ผู้ใช้ตั้ง
+    static var all: [ShortcutCategory] { [basics, screenshot, typing, windows, finder, system, machub] }
+    /// ชื่อหมวดของ MacHub เอง (ตอนตรวจคีย์ซ้ำต้องข้ามหมวดนี้)
+    static let machubTitle = "MacHub"
 
     static func filtered(by query: String) -> [ShortcutCategory] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
@@ -132,11 +135,13 @@ enum ShortcutCatalog {
         MacShortcut("⌥ คลิก", "กด ⌥ ค้างแล้วคลิกไอคอน Wi-Fi / เสียง บน menu bar", note: "ดูรายละเอียดเพิ่ม เช่น IP, ช่องสัญญาณ"),
     ])
 
-    private static let machub = ShortcutCategory(title: "MacHub", icon: "sparkles", color: .indigo, shortcuts: [
-        MacShortcut(hotKey: .clipboard, "เปิดประวัติ Clipboard"),
-        MacShortcut(hotKey: .colorPicker, "เลือกสีจากหน้าจอ"),
-        MacShortcut(hotKey: .shortcuts, "เปิดหน้าคีย์ลัดนี้"),
-    ])
+    private static var machub: ShortcutCategory {
+        ShortcutCategory(title: machubTitle, icon: "sparkles", color: .indigo, shortcuts: [
+            MacShortcut(hotKey: .clipboard, "เปิดประวัติ Clipboard"),
+            MacShortcut(hotKey: .colorPicker, "เลือกสีจากหน้าจอ"),
+            MacShortcut(hotKey: .shortcuts, "เปิดหน้าคีย์ลัดนี้"),
+        ])
+    }
 }
 
 // MARK: - หน้าต่าง

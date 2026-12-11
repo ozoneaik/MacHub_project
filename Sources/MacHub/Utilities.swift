@@ -55,24 +55,6 @@ extension View {
     }
 }
 
-/// คีย์ลัดของแอป — ใช้ทั้งตอนดักคีย์และตอนแสดงข้อความ
-struct HotKey {
-    let keyCode: CGKeyCode
-    let modifiers: CGEventFlags
-    let display: String
-
-    private static let relevantModifiers: CGEventFlags = [.maskCommand, .maskShift, .maskAlternate, .maskControl]
-
-    /// ต้องกดปุ่มเสริมตรงตามที่กำหนดพอดี (ไม่มีปุ่มเสริมอื่นเกิน)
-    func matches(_ keyCode: CGKeyCode, _ flags: CGEventFlags) -> Bool {
-        keyCode == self.keyCode && flags.intersection(Self.relevantModifiers) == modifiers
-    }
-
-    static let clipboard = HotKey(keyCode: KeyCode.v, modifiers: [.maskCommand, .maskShift], display: "⌘⇧V")
-    static let colorPicker = HotKey(keyCode: KeyCode.c, modifiers: [.maskCommand, .maskAlternate], display: "⌘⌥C")
-    static let shortcuts = HotKey(keyCode: KeyCode.k, modifiers: [.maskCommand, .maskAlternate], display: "⌘⌥K")
-}
-
 extension Double {
     /// เช่น 45.26 → "45.3°C" (status bar ใช้ unit "°" ให้แคบลง)
     func celsiusText(decimals: Int = 1, unit: String = "°C") -> String {

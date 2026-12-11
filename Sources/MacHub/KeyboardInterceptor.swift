@@ -7,6 +7,8 @@ import CoreGraphics
 final class KeyboardInterceptor: ObservableObject {
     /// เรียกเมื่อมีการกดปุ่ม คืนค่า true = "กลืน" event ไม่ให้แอปอื่นเห็น
     var onKeyDown: (@MainActor (CGKeyCode, CGEventFlags) -> Bool)?
+    /// ตั้งไว้ = กำลังรอผู้ใช้กดคีย์ลัดใหม่ (หน้าตั้งค่า) → ส่งปุ่มให้ตัวนี้แทน และกลืนไว้ไม่ให้ไปเปิดฟีเจอร์อื่น
+    var recorder: (@MainActor (CGKeyCode, CGEventFlags) -> Void)?
     /// true = กลืนทุกปุ่ม รวมปุ่มเสียง/ความสว่าง (ใช้ตอนล็อกเพื่อทำความสะอาดคีย์บอร์ด)
     var isLocked = false
 
@@ -63,6 +65,10 @@ final class KeyboardInterceptor: ObservableObject {
 
         case .keyDown:
             let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+            if let recorder {
+                recorder(keyCode, event.flags)
+                return true
+            }
             return onKeyDown?(keyCode, event.flags) ?? false
 
         default:

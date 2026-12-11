@@ -38,6 +38,11 @@ final class AppSettings: ObservableObject {
     @Published var cleaningLockEnabled: Bool { didSet { save(cleaningLockEnabled, .cleaningLockEnabled) } }
     @Published var cleaningLockDuration: Int { didSet { save(cleaningLockDuration, .cleaningLockDuration) } }
 
+    /// คีย์ลัดที่ผู้ใช้ตั้งเอง [ฟีเจอร์: [keyCode, modifiers]] — ไม่มีในนี้ = ใช้ค่าเริ่มต้น
+    @Published private(set) var customHotKeys: [String: [Int]] {
+        didSet { UserDefaults.standard.set(customHotKeys, forKey: HotKeyAction.storageKey) }
+    }
+
     // รอบการอ่านค่าของแต่ละเซ็นเซอร์
     @Published var sensorIntervals: SensorIntervals { didSet { save(sensorIntervals.custom, .sensorIntervals) } }
 
@@ -54,6 +59,7 @@ final class AppSettings: ObservableObject {
         colorPickerEnabled = Self.load(.colorPickerEnabled, true)
         cleaningLockEnabled = Self.load(.cleaningLockEnabled, true)
         cleaningLockDuration = Self.load(.cleaningLockDuration, 120)
+        customHotKeys = UserDefaults.standard.dictionary(forKey: HotKeyAction.storageKey) as? [String: [Int]] ?? [:]
         sensorIntervals = SensorIntervals(custom: Self.load(.sensorIntervals, [String: Int]()))
     }
 
@@ -73,6 +79,17 @@ final class AppSettings: ObservableObject {
         case .cleaningLock: cleaningLockEnabled
         case .general, .temperature, .battery: true
         }
+    }
+
+    /// ตั้งคีย์ลัดใหม่ (ตั้งเท่าค่าเริ่มต้น = ลบออก ไม่ต้องเก็บ)
+    func setHotKey(_ key: HotKey, for action: HotKeyAction) {
+        customHotKeys[action.rawValue] = key == action.defaultKey
+            ? nil
+            : [Int(key.keyCode), Int(key.modifiers.rawValue)]
+    }
+
+    func resetHotKey(for action: HotKeyAction) {
+        customHotKeys[action.rawValue] = nil
     }
 
     /// เช่น 120 → "2 นาที"
