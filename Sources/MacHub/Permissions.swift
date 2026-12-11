@@ -29,6 +29,17 @@ enum Permissions {
         return false
     }
 
+    /// Full Disk Access: ใช้สแกนแคช log และถังขยะให้ครบ
+    /// ระบบไม่มี API ถามตรงๆ → ลองอ่านโฟลเดอร์ที่ระบบป้องกันไว้ (~/Library/Safari) อ่านได้ = ได้สิทธิ์แล้ว
+    static var hasFullDiskAccess: Bool {
+        let probe = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Safari")
+        return (try? FileManager.default.contentsOfDirectory(atPath: probe.path)) != nil
+    }
+
+    static func openFullDiskAccessSettings() {
+        open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+    }
+
     private static func open(_ urlString: String) {
         if let url = URL(string: urlString) {
             NSWorkspace.shared.open(url)

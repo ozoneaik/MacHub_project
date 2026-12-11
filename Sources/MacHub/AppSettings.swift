@@ -7,7 +7,7 @@ final class AppSettings: ObservableObject {
 
     /// ชื่อ key ใน UserDefaults (พิมพ์ผิดแล้วคอมไพล์ไม่ผ่าน)
     enum Key: String {
-        case showTemperatureInBar, showRAMInBar
+        case showTemperatureInBar, showRAMInBar, compactStatusBar
         /// ชื่อ key เดิมตั้งแต่สมัยที่ยังเป็นเมนู → ค่าที่ผู้ใช้ตั้งไว้ยังใช้ได้
         case showBatteryInDashboard = "showBatteryInMenu"
         case clipboardEnabled, clipboardMaxItems
@@ -20,6 +20,8 @@ final class AppSettings: ObservableObject {
     // อุณหภูมิ / RAM บน status bar
     @Published var showTemperatureInBar: Bool { didSet { save(showTemperatureInBar, .showTemperatureInBar) } }
     @Published var showRAMInBar: Bool { didSet { save(showRAMInBar, .showRAMInBar) } }
+    /// ซ่อนไอคอน เหลือแค่ตัวเลข (ประหยัดที่บน menu bar)
+    @Published var compactStatusBar: Bool { didSet { save(compactStatusBar, .compactStatusBar) } }
 
     // แบต
     @Published var showBatteryInDashboard: Bool { didSet { save(showBatteryInDashboard, .showBatteryInDashboard) } }
@@ -41,6 +43,7 @@ final class AppSettings: ObservableObject {
     private init() {
         showTemperatureInBar = Self.load(.showTemperatureInBar, true)
         showRAMInBar = Self.load(.showRAMInBar, true)
+        compactStatusBar = Self.load(.compactStatusBar, false)
         showBatteryInDashboard = Self.load(.showBatteryInDashboard, true)
         clipboardEnabled = Self.load(.clipboardEnabled, true)
         clipboardMaxItems = Self.load(.clipboardMaxItems, 50)

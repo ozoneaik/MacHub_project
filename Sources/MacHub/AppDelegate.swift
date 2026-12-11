@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let shortcuts = ShortcutsWindowController()
     private let battery = BatteryManager()
     private let about = AboutWindowController()
+    private lazy var cleaner = CleanerWindowController()
     private let settings = AppSettings.shared
     private lazy var settingsWindow = SettingsWindowController(context: SettingsContext(
         clipboard: clipboard,
@@ -83,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         popover.behavior = .transient  // คลิกที่อื่น / กด esc → ปิดเอง
         popover.delegate = self
+        popover.appearance = NSAppearance(named: .aqua)  // ธีม iOS 6 → popover สว่างเสมอ แม้เครื่องเป็นโหมดมืด
         let hosting = NSHostingController(rootView: DashboardView(model: dashboard) { [unowned self] in
             perform($0)
         })
@@ -97,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .openClipboard: clipboardPanel.show()
         case .pickColor: pickColor()
         case .showShortcuts: shortcuts.show()
+        case .openCleaner: cleaner.show()
         case .startCleaningLock: startCleaningLock()
         case .openSettings(let section): settingsWindow.show(section)
         case .showAbout: about.show()
@@ -137,7 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         render(StatusBarRenderer.Content(
             showTemperature: settings.showTemperatureInBar,
             celsius: hottest?.value,
-            ramUsedGB: settings.showRAMInBar ? snapshot?.ramUsedGB : nil
+            ramUsedGB: settings.showRAMInBar ? snapshot?.ramUsedGB : nil,
+            compact: settings.compactStatusBar
         ))
 
         let toolTip = hottest.map { "จุดที่ร้อนที่สุด: \($0.name) \($0.value.celsiusText())" }

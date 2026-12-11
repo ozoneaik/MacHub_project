@@ -38,14 +38,14 @@ final class DashboardModel: ObservableObject {
 
 /// สิ่งที่ปุ่มใน dashboard สั่ง (AppDelegate ปิด popover ให้ก่อนทุกครั้ง)
 enum DashboardAction {
-    case openClipboard, pickColor, startCleaningLock, showShortcuts
+    case openClipboard, pickColor, startCleaningLock, showShortcuts, openCleaner
     case openSettings(SettingsSection?)
     case showAbout, quit
 }
 
 typealias DashboardPerform = @MainActor (DashboardAction) -> Void
 
-// MARK: - หน้าหลัก
+// MARK: - หน้าหลัก (ธีม iOS 6)
 
 struct DashboardView: View {
     @ObservedObject var model: DashboardModel
@@ -54,133 +54,209 @@ struct DashboardView: View {
     @State private var showingSensors = false
 
     var body: some View {
-        VStack(spacing: 12) {
-            if showingSensors, let snapshot = model.snapshot {
-                SensorListView(snapshot: snapshot) { showingSensors = false }
-            } else {
-                overview
-            }
+        VStack(spacing: 0) {
+            navigationBar
+            content.padding(10)
         }
-        .padding(14)
-        .frame(width: 360)
+        .frame(width: 340)
+        .background(PinstripeBackground())
+        .environment(\.colorScheme, .light)  // ธีม iOS 6 มีแต่โหมดสว่าง
         .onDisappear { showingSensors = false }  // เปิดใหม่เริ่มที่หน้าหลักเสมอ
     }
 
+    /// หน้าเซ็นเซอร์ต้องมีข้อมูลก่อนถึงจะเปิดได้
+    private var isShowingSensors: Bool { showingSensors && model.snapshot != nil }
+
     @ViewBuilder
-    private var overview: some View {
-        AccessibilityBanner(keyboard: model.keyboard) { perform(.openSettings(.general)) }
-        HottestCard(sensor: model.snapshot?.hottest, history: model.history)
-        if let snapshot = model.snapshot {
-            CategoryCards(groups: snapshot.mainGroups)
-            MemoryAndBatteryCard(snapshot: snapshot, battery: model.battery,
-                                 showBattery: settings.showBatteryInDashboard)
+    private var navigationBar: some View {
+        if isShowingSensors {
+            ClassicNavBar(title: "เซ็นเซอร์ทั้งหมด") {
+                Button("กลับ") { showingSensors = false }
+                    .buttonStyle(ClassicBarButtonStyle(isBack: true))
+                    .keyboardShortcut(.cancelAction)
+            } trailing: {
+                EmptyView()
+            }
+        } else {
+            ClassicNavBar(title: "MacHub") {
+                Button { perform(.openSettings(nil)) } label: { Image(systemName: "gearshape.fill") }
+                    .buttonStyle(ClassicBarButtonStyle())
+                    .keyboardShortcut(",")
+                    .accessibilityLabel("ตั้งค่า")
+            } trailing: {
+                Button("ออก") { perform(.quit) }
+                    .buttonStyle(ClassicBarButtonStyle())
+                    .keyboardShortcut("q")
+                    .accessibilityLabel("ออกจาก MacHub")
+            }
         }
-        QuickActions(perform: perform)
-        DashboardFooter(sensorCount: model.snapshot?.sensors.count ?? 0, perform: perform) {
-            showingSensors = true
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if isShowingSensors, let snapshot = model.snapshot {
+            SensorListView(snapshot: snapshot)
+        } else {
+            overview
+        }
+    }
+
+    private var overview: some View {
+        VStack(spacing: 14) {
+            AccessibilityBanner(keyboard: model.keyboard) { perform(.openSettings(.general)) }
+            TemperatureSection(snapshot: model.snapshot, history: model.history) { showingSensors = true }
+            if let snapshot = model.snapshot {
+                SystemSection(snapshot: snapshot, battery: model.battery,
+                              showBattery: settings.showBatteryInDashboard)
+            }
+            QuickActions(perform: perform)
+            Button("สร้างโดย ozoneaik") { perform(.showAbout) }
+                .buttonStyle(.plain)
+                .font(Classic.font(11, bold: true))
+                .foregroundStyle(LinearGradient.brand)
         }
     }
 }
 
-// MARK: - การ์ด
+// MARK: - กล่องข้อมูล
 
-private struct Card<Content: View>: View {
-    @ViewBuilder let content: Content
+/// อุณหภูมิ: จุดที่ร้อนที่สุด + CPU/GPU + ปุ่มไปหน้าเซ็นเซอร์ทั้งหมด
+private struct TemperatureSection: View {
+    let snapshot: SystemMonitor.Snapshot?
+    let history: [Double]
+    let showSensors: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) { content }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardBackground()
+        let sensorCount = snapshot?.sensors.count ?? 0
+        ClassicSection(header: "อุณหภูมิ") {
+            HottestRow(sensor: snapshot?.hottest, history: history)
+            ForEach(snapshot?.mainGroups ?? [], id: \.label) { group in
+                ClassicDivider()
+                GroupRow(group: group)
+            }
+            ClassicDivider()
+            Button(action: showSensors) {
+                HStack {
+                    Text("เซ็นเซอร์ทั้งหมด")
+                    Spacer()
+                    Text("\(sensorCount)").classicValue()
+                    ClassicChevron()
+                }
+            }
+            .buttonStyle(ClassicRowButtonStyle())
+            .disabled(sensorCount == 0)
+        }
     }
 }
 
-private struct HottestCard: View {
+/// ตัวเลขใหญ่ + กราฟ 1 นาทีล่าสุด
+private struct HottestRow: View {
     let sensor: TemperatureSensor?
     let history: [Double]
 
     var body: some View {
         let heat = HeatLevel(celsius: sensor?.value)
-        Card {
-            HStack {
-                Label("จุดที่ร้อนที่สุด", systemImage: HeatLevel.hot.symbolName)
-                    .font(.caption.weight(.medium))
+        HStack(spacing: 10) {
+            ClassicIcon(symbol: heat.symbolName, color: heat.color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(sensor?.value.celsiusText(decimals: 0) ?? "--°C")
+                    .font(Classic.font(26, bold: true))
+                    .monospacedDigit()
+                    .foregroundStyle(heat.textColor)
+                Text(sensor?.name ?? "อ่านไม่ได้")
+                    .font(Classic.font(11))
                     .foregroundStyle(.secondary)
-                Spacer()
-                Text(DashboardModel.historyLabel).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(sensor?.value.celsiusText(decimals: 0) ?? "--°C")
-                        .font(.system(size: 36, weight: .bold).monospacedDigit())
-                        .foregroundStyle(heat.textColor)
-                    Text(sensor?.name ?? "อ่านไม่ได้").font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 2) {
                 Sparkline(values: history, color: heat.color)
-                    .frame(width: 130, height: 44)
+                    .frame(width: 110, height: 32)
                     .accessibilityLabel("กราฟอุณหภูมิ\(DashboardModel.historyLabel)")
+                Text(DashboardModel.historyLabel).font(Classic.font(10)).foregroundStyle(.secondary)
             }
         }
+        .classicRow(minHeight: 60)
     }
 }
 
 /// CPU / GPU: ค่าเฉลี่ย + สูงสุด
-private struct CategoryCards: View {
-    let groups: [SystemMonitor.Snapshot.GroupSummary]
+private struct GroupRow: View {
+    let group: SystemMonitor.Snapshot.GroupSummary
 
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(groups, id: \.label) { group in
-                Card {
-                    HStack {
-                        Text(group.label)
-                        Spacer()
-                        Text("สูงสุด \(group.hottest.value.celsiusText(decimals: 0, unit: "°"))")
-                    }
-                    .font(.caption).foregroundStyle(.secondary)
-                    Text(group.average.celsiusText()).font(.title3.weight(.semibold).monospacedDigit())
-                    MeterBar(fraction: group.average / 100, color: HeatLevel(celsius: group.hottest.value).color)
-                }
+        VStack(spacing: 6) {
+            HStack {
+                Text(group.label)
+                Spacer()
+                Text("เฉลี่ย \(group.average.celsiusText()) · สูงสุด \(group.hottest.value.celsiusText(decimals: 0, unit: "°"))")
+                    .classicValue()
             }
+            ClassicMeter(fraction: group.average / 100, tint: HeatLevel(celsius: group.hottest.value).color)
         }
+        .classicRow(minHeight: 52)
     }
 }
 
-private struct MemoryAndBatteryCard: View {
+/// RAM + แบต (อุณหภูมิอื่นๆ เช่น แบต/SSD อยู่ใต้กล่อง)
+private struct SystemSection: View {
     let snapshot: SystemMonitor.Snapshot
-    @ObservedObject var battery: BatteryManager
+    let battery: BatteryManager
     let showBattery: Bool
 
     var body: some View {
-        Card {
-            ValueRow(title: "RAM", value: String(format: "%.1f / %.0f GB · %.0f%%",
-                                               snapshot.ramUsedGB, snapshot.ramTotalGB, snapshot.ramFraction * 100))
-            MeterBar(fraction: snapshot.ramFraction, color: .purple)
-            if showBattery {
-                Divider().padding(.vertical, 2)
-                batteryRows
+        ClassicSection(header: "ระบบ", footer: otherTemperatures) {
+            VStack(spacing: 6) {
+                HStack {
+                    Text("RAM")
+                    Spacer()
+                    Text(String(format: "%.1f / %.0f GB · %.0f%%",
+                                snapshot.ramUsedGB, snapshot.ramTotalGB, snapshot.ramFraction * 100))
+                        .classicValue()
+                }
+                ClassicMeter(fraction: snapshot.ramFraction, tint: .purple)
             }
-            let others = snapshot.otherTemperatures
-            if !others.isEmpty {
-                caption(others.map { "\($0.label) \($0.sensor.value.celsiusText(decimals: 0))" }.joined(separator: " · "))
+            .classicRow(minHeight: 52)
+            if showBattery {
+                ClassicDivider()
+                BatteryRow(battery: battery)
             }
         }
     }
 
-    @ViewBuilder
-    private var batteryRows: some View {
+    /// nil = ไม่มี → ไม่แสดงข้อความใต้กล่อง
+    private var otherTemperatures: String? {
+        let others = snapshot.otherTemperatures
+        guard !others.isEmpty else { return nil }
+        return others.map { "\($0.label) \($0.sensor.value.celsiusText(decimals: 0))" }.joined(separator: " · ")
+    }
+}
+
+private struct BatteryRow: View {
+    @ObservedObject var battery: BatteryManager
+
+    var body: some View {
         if let status = battery.freshStatus {
-            ValueRow(title: "แบต \(status.percent)%", value: battery.chargeState(status))
-            MeterBar(fraction: Double(status.percent) / 100, color: .green,
-                     marker: battery.config.isLimitOn ? Double(battery.config.limit) / 100 : nil)
+            VStack(spacing: 6) {
+                HStack {
+                    Text("แบต \(status.percent)%")
+                    Spacer()
+                    Text(battery.chargeState(status)).classicValue()
+                }
+                ClassicMeter(fraction: Double(status.percent) / 100, tint: .green,
+                             marker: battery.config.isLimitOn ? Double(battery.config.limit) / 100 : nil)
+            }
+            .classicRow(minHeight: 52)
         } else {
-            caption(battery.statusLine)  // ยังไม่ติดตั้ง / ตัวช่วยไม่ตอบ
+            Text(battery.statusLine)  // ยังไม่ติดตั้ง / ตัวช่วยไม่ตอบ
+                .font(Classic.font(12))
+                .foregroundStyle(.secondary)
+                .classicRow()
         }
     }
 }
 
-// MARK: - ปุ่ม
+// MARK: - ปุ่มลัด (ไอคอนแบบหน้า Home ของ iOS 6)
 
 /// ปุ่มลัด (ซ่อนฟีเจอร์ที่ปิดในหน้าตั้งค่า)
 private struct QuickActions: View {
@@ -197,12 +273,17 @@ private struct QuickActions: View {
                         detail: AppSettings.durationText(settings.cleaningLockDuration), action: .startCleaningLock),
             QuickAction(icon: "command", color: .indigo, title: "คีย์ลัด Mac", detail: HotKey.shortcuts.display,
                         action: .showShortcuts),
+            QuickAction(icon: "sparkles", color: .purple, title: "ล้างเครื่อง", detail: "สแกนดิสก์",
+                        action: .openCleaner),
         ].filter { $0.section.map { settings.isEnabled($0) } ?? true }
 
         if !items.isEmpty {
-            HStack(spacing: 8) {
-                ForEach(items, id: \.title) { item in
-                    QuickActionButton(item: item) { perform(item.action) }
+            VStack(spacing: 8) {
+                ClassicHeader(title: "เครื่องมือ")
+                HStack(alignment: .top, spacing: 4) {
+                    ForEach(items, id: \.title) { item in
+                        QuickActionButton(item: item) { perform(item.action) }
+                    }
                 }
             }
         }
@@ -239,69 +320,43 @@ private struct QuickActionButton: View {
 
     var body: some View {
         Button(action: tap) {
-            VStack(spacing: 4) {
-                Image(systemName: item.icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(item.color)
-                Text(item.title).font(.caption)
-                Text(item.detail).font(.caption2).foregroundStyle(.secondary)
+            VStack(spacing: 3) {
+                ClassicIcon(symbol: item.icon, color: item.color, size: 44)
+                    .padding(.bottom, 2)
+                Text(item.title)
+                    .font(Classic.font(11, bold: true))
+                    .foregroundStyle(Classic.headerText)
+                    .embossed()
+                Text(item.detail)
+                    .font(Classic.font(10))
+                    .foregroundStyle(Classic.headerText.opacity(0.8))
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .cardBackground()
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 }
 
-/// แสดงเฉพาะตอนยังไม่ได้สิทธิ์ (หายเองทันทีที่ได้)
+/// แสดงเฉพาะตอนยังไม่ได้สิทธิ์ (หายเองทันทีที่ได้) — กล่องเหลืองแบบแถบแจ้งเตือนของ iOS 6
 private struct AccessibilityBanner: View {
     @ObservedObject var keyboard: KeyboardInterceptor
     let open: () -> Void
 
     var body: some View {
         if !keyboard.isRunning {
+            let shape = RoundedRectangle(cornerRadius: 9)
             Button(action: open) {
                 Label("ยังไม่ได้สิทธิ์ Accessibility — คีย์ลัดยังใช้ไม่ได้", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption.weight(.medium))
+                    .font(Classic.font(12, bold: true))
+                    .foregroundStyle(Color(hex: 0x6B4A00))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(HeatLevel.warm.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-                    .foregroundStyle(HeatLevel.warm.color)
+                    .background(Classic.vertical(0xFFF6C4, 0xF8E27A), in: shape)
+                    .overlay(shape.strokeBorder(Color(hex: 0xC9A53A)))
             }
             .buttonStyle(.plain)
-        }
-    }
-}
-
-private struct DashboardFooter: View {
-    let sensorCount: Int
-    let perform: DashboardPerform
-    let showSensors: () -> Void
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Divider()
-            HStack {
-                Button { perform(.openSettings(nil)) } label: { Label("ตั้งค่า", systemImage: "gearshape") }
-                    .keyboardShortcut(",")
-                Spacer()
-                Button(action: showSensors) {
-                    Label("เซ็นเซอร์ทั้งหมด (\(sensorCount))", systemImage: "chevron.right")
-                        .labelStyle(TrailingIconLabelStyle())
-                }
-                .disabled(sensorCount == 0)
-                Spacer()
-                Button { perform(.quit) } label: { Image(systemName: "power") }
-                    .keyboardShortcut("q")
-                    .accessibilityLabel("ออกจาก MacHub")
-            }
-            .buttonStyle(.borderless)
-            .font(.callout)
-            Button("สร้างโดย ozoneaik") { perform(.showAbout) }
-                .buttonStyle(.plain)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(LinearGradient.brand)
         }
     }
 }
@@ -310,25 +365,17 @@ private struct DashboardFooter: View {
 
 private struct SensorListView: View {
     let snapshot: SystemMonitor.Snapshot
-    let back: () -> Void
 
     var body: some View {
         let hottestKey = snapshot.hottest?.key
-        HStack {
-            Button(action: back) { Label("กลับ", systemImage: "chevron.left") }
-                .buttonStyle(.borderless)
-                .keyboardShortcut(.cancelAction)
-            Spacer()
-            Text("เซ็นเซอร์ทั้งหมด").font(.headline)
-            Spacer()
-        }
         ScrollView {
-            VStack(spacing: 0) {
-                ForEach(snapshot.sensors, id: \.key) { sensor in
+            ClassicSection {
+                ForEach(Array(snapshot.sensors.enumerated()), id: \.element.key) { index, sensor in
+                    if index > 0 { ClassicDivider() }
                     SensorRow(sensor: sensor, isHottest: sensor.key == hottestKey)
-                    Divider()
                 }
             }
+            .padding(.vertical, 2)
         }
         .frame(maxHeight: 420)
     }
@@ -339,58 +386,24 @@ private struct SensorRow: View {
     let isHottest: Bool
 
     var body: some View {
-        HStack {
+        let heat = HeatLevel(celsius: sensor.value)
+        HStack(spacing: 6) {
             if isHottest {
                 Image(systemName: HeatLevel.hot.symbolName).foregroundStyle(HeatLevel.hot.color)
             }
-            Text(sensor.name)
+            Text(sensor.name).lineLimit(1)
             Spacer()
-            Text(sensor.value.celsiusText()).monospacedDigit()
-                .foregroundStyle(HeatLevel(celsius: sensor.value).textColor)
+            Text(sensor.value.celsiusText())
+                .font(Classic.font(13))
+                .monospacedDigit()
+                .foregroundStyle(heat == .normal ? Classic.detailText : heat.color)
         }
-        .font(.callout)
-        .padding(.vertical, 5)
+        .font(Classic.font(13, bold: true))
+        .classicRow(minHeight: 34)
     }
 }
 
 // MARK: - ชิ้นส่วนเล็กๆ
-
-private struct ValueRow: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Text(value).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
-        }
-        .font(.callout)
-    }
-}
-
-/// แถบแสดงสัดส่วน 0...1 (marker = เส้นบอกจุด เช่น limit การชาร์จ)
-private struct MeterBar: View {
-    let fraction: Double
-    let color: Color
-    var marker: Double?
-
-    var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary)
-                Capsule().fill(color).frame(width: width * min(max(fraction, 0), 1))
-                if let marker {
-                    RoundedRectangle(cornerRadius: 1).fill(.primary)
-                        .frame(width: 2, height: 12)
-                        .offset(x: width * marker - 1)
-                }
-            }
-        }
-        .frame(height: 6)
-    }
-}
 
 /// กราฟเส้นเล็กๆ (ขยายช่วงให้เห็นการขึ้นลงชัด) ค่าล่าสุดอยู่ขวาสุดเสมอ แม้ข้อมูลยังไม่ครบ
 private struct Sparkline: View {
@@ -409,16 +422,6 @@ private struct Sparkline: View {
             }
             Path { $0.addLines(points) }
                 .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-        }
-    }
-}
-
-/// ข้อความก่อน ไอคอนหลัง (เช่น "เซ็นเซอร์ทั้งหมด ›")
-private struct TrailingIconLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 4) {
-            configuration.title
-            configuration.icon.imageScale(.small)
         }
     }
 }
