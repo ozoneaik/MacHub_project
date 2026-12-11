@@ -14,7 +14,7 @@ struct BatterySettingsView: View {
     private let heatChoices = [0, 35, 40, 45]
 
     var body: some View {
-        SettingsPage(section: .battery, subtitle: "จำกัดการชาร์จ, discharge, กันร้อน และ sleep") {
+        SettingsPage(section: .battery, subtitle: L("จำกัดการชาร์จ, discharge, กันร้อน และ sleep", "Charge limit, discharge, heat protection and sleep")) {
             statusSection
             // ยังไม่ติดตั้งตัวช่วย → ตั้งค่าไม่ได้
             Group {
@@ -35,7 +35,7 @@ struct BatterySettingsView: View {
     }
 
     private var statusSection: some View {
-        ClassicSection(header: "สถานะ") {
+        ClassicSection(header: L("สถานะ", "Status")) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(manager.statusLine)
                     .font(Classic.font(13, bold: true))
@@ -47,15 +47,16 @@ struct BatterySettingsView: View {
             }
             .classicRow()
             ClassicDivider()
-            Toggle("แสดงสถานะแบตใน dashboard", isOn: $settings.showBatteryInDashboard).classicRow()
+            Toggle(L("แสดงสถานะแบตใน dashboard", "Show battery status in dashboard"), isOn: $settings.showBatteryInDashboard).classicRow()
         }
     }
 
     private var limitSection: some View {
-        ClassicSection(header: "จำกัดการชาร์จ", footer: manager.config.isLimitOn
-                       ? "ถึงค่าที่ตั้ง → หยุดชาร์จ (เครื่องใช้ไฟจากสายแทน) · แบตลดลง \(ChargeConfig.resumeGap)% → ชาร์จต่อ"
+        ClassicSection(header: L("จำกัดการชาร์จ", "Charge limit"), footer: manager.config.isLimitOn
+                       ? L("ถึงค่าที่ตั้ง → หยุดชาร์จ (เครื่องใช้ไฟจากสายแทน) · แบตลดลง \(ChargeConfig.resumeGap)% → ชาร์จต่อ",
+                           "At the limit → stop charging (runs on adapter power) · drops \(ChargeConfig.resumeGap)% → charge again")
                        : nil) {
-            Toggle("จำกัดการชาร์จ", isOn: Binding(
+            Toggle(L("จำกัดการชาร์จ", "Limit charging"), isOn: Binding(
                 get: { manager.config.isLimitOn },
                 set: { on in manager.update { $0.limit = on ? Int(draftLimit) : 0 } }
             ))
@@ -77,21 +78,22 @@ struct BatterySettingsView: View {
 
     private var dischargeSection: some View {
         ClassicSection(header: "Discharge",
-                       footer: "Discharge = ตัดไฟจากสายชาร์จ ให้เครื่องใช้แบตจนลดลงถึงค่าที่ตั้ง ทั้งที่เสียบสายอยู่") {
-            Toggle("Discharge อัตโนมัติเมื่อแบตเกินค่าที่จำกัด", isOn: manager.binding(\.autoDischarge))
+                       footer: L("Discharge = ตัดไฟจากสายชาร์จ ให้เครื่องใช้แบตจนลดลงถึงค่าที่ตั้ง ทั้งที่เสียบสายอยู่",
+                                 "Discharge = cut adapter power so the Mac runs on battery down to the target, even while plugged in")) {
+            Toggle(L("Discharge อัตโนมัติเมื่อแบตเกินค่าที่จำกัด", "Auto-discharge when above the limit"), isOn: manager.binding(\.autoDischarge))
                 .disabled(!manager.config.isLimitOn)
                 .classicRow()
             ClassicDivider()
             HStack {
                 if let target = manager.config.dischargeTarget {
-                    Text("กำลัง discharge ลงไปที่ \(target)%")
+                    Text(L("กำลัง discharge ลงไปที่ \(target)%", "Discharging to \(target)%"))
                     Spacer()
-                    Button("หยุด") { manager.update { $0.dischargeTarget = nil } }
+                    Button(L("หยุด", "Stop")) { manager.update { $0.dischargeTarget = nil } }
                 } else {
-                    Stepper("Discharge ครั้งเดียวลงไปที่ \(dischargeTarget)%",
+                    Stepper(L("Discharge ครั้งเดียวลงไปที่ \(dischargeTarget)%", "Discharge once to \(dischargeTarget)%"),
                             value: $dischargeTarget, in: ChargeConfig.dischargeRange, step: 5)
                     Spacer()
-                    Button("เริ่ม") { manager.update { $0.dischargeTarget = dischargeTarget } }
+                    Button(L("เริ่ม", "Start")) { manager.update { $0.dischargeTarget = dischargeTarget } }
                 }
             }
             .classicRow()
@@ -99,12 +101,14 @@ struct BatterySettingsView: View {
     }
 
     private var heatSection: some View {
-        ClassicSection(header: "กันร้อน", footer: "เย็นลง \(ChargeConfig.heatGap.celsiusText(decimals: 0)) แล้วชาร์จต่อ") {
+        ClassicSection(header: L("กันร้อน", "Heat protection"),
+                       footer: L("เย็นลง \(ChargeConfig.heatGap.celsiusText(decimals: 0)) แล้วชาร์จต่อ",
+                                 "Charging resumes after cooling by \(ChargeConfig.heatGap.celsiusText(decimals: 0))")) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("หยุดชาร์จเมื่อแบตร้อนถึง")
-                Picker("หยุดชาร์จเมื่อแบตร้อนถึง", selection: manager.binding(\.heatLimit)) {
+                Text(L("หยุดชาร์จเมื่อแบตร้อนถึง", "Pause charging at"))
+                Picker(L("หยุดชาร์จเมื่อแบตร้อนถึง", "Pause charging at"), selection: manager.binding(\.heatLimit)) {
                     ForEach(heatChoices, id: \.self) { value in
-                        Text(value == 0 ? "ปิด" : Double(value).celsiusText(decimals: 0)).tag(value)
+                        Text(value == 0 ? L("ปิด", "Off") : Double(value).celsiusText(decimals: 0)).tag(value)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -116,27 +120,28 @@ struct BatterySettingsView: View {
 
     private var sleepSection: some View {
         ClassicSection(header: "Sleep",
-                       footer: "ใช้เฉพาะตอนเสียบสาย กันได้แม้พับจอ ถ้าเครื่อง sleep ไปก่อน (เช่นแบตไม่ได้เสียบสาย) จะหยุดชาร์จไว้ระหว่าง sleep แทน") {
-            Toggle("ไม่ให้ sleep จนกว่าจะชาร์จถึงค่าที่จำกัด", isOn: manager.binding(\.preventSleep)).classicRow()
+                       footer: L("ใช้เฉพาะตอนเสียบสาย กันได้แม้พับจอ ถ้าเครื่อง sleep ไปก่อน (เช่นแบตไม่ได้เสียบสาย) จะหยุดชาร์จไว้ระหว่าง sleep แทน",
+                                 "Only while plugged in, even with the lid closed. If the Mac sleeps anyway (e.g. unplugged), charging pauses during sleep instead")) {
+            Toggle(L("ไม่ให้ sleep จนกว่าจะชาร์จถึงค่าที่จำกัด", "Prevent sleep until charged to the limit"), isOn: manager.binding(\.preventSleep)).classicRow()
         }
     }
 
     private var helperSection: some View {
-        ClassicSection(header: "ตัวช่วย") {
+        ClassicSection(header: L("ตัวช่วย", "Helper")) {
             HStack {
                 switch manager.installState {
                 case .installed:
-                    Text("✓ ติดตั้งแล้ว · ทำงานแม้ปิด MacHub")
+                    Text(L("✓ ติดตั้งแล้ว · ทำงานแม้ปิด MacHub", "✓ Installed · works even when MacHub is closed"))
                     Spacer()
-                    Button("ถอนการติดตั้ง…", role: .destructive) { confirmUninstall() }
+                    Button(L("ถอนการติดตั้ง…", "Uninstall…"), role: .destructive) { confirmUninstall() }
                 case .needsUpdate:
-                    Text("ตัวช่วยต้องอัปเดต")
+                    Text(L("ตัวช่วยต้องอัปเดต", "Helper needs an update"))
                     Spacer()
-                    Button("อัปเดต (ใส่รหัส admin)") { manager.install() }
+                    Button(L("อัปเดต (ใส่รหัส admin)", "Update (admin password)")) { manager.install() }
                 case .notInstalled:
-                    Text("ต้องติดตั้งตัวช่วยก่อนใช้งาน")
+                    Text(L("ต้องติดตั้งตัวช่วยก่อนใช้งาน", "Install the helper to use this"))
                     Spacer()
-                    Button("ติดตั้ง (ใส่รหัส admin)") { manager.install() }
+                    Button(L("ติดตั้ง (ใส่รหัส admin)", "Install (admin password)")) { manager.install() }
                 }
             }
             .classicRow()
@@ -153,10 +158,10 @@ struct BatterySettingsView: View {
 
     private func confirmUninstall() {
         let alert = NSAlert()
-        alert.messageText = "ถอนการติดตั้งตัวช่วยจัดการแบต?"
-        alert.informativeText = "การชาร์จจะกลับเป็นปกติ (ชาร์จเต็ม 100%) และค่าตั้งทั้งหมดจะถูกลบ"
-        alert.addButton(withTitle: "ถอนการติดตั้ง")
-        alert.addButton(withTitle: "ยกเลิก")
+        alert.messageText = L("ถอนการติดตั้งตัวช่วยจัดการแบต?", "Uninstall the battery helper?")
+        alert.informativeText = L("การชาร์จจะกลับเป็นปกติ (ชาร์จเต็ม 100%) และค่าตั้งทั้งหมดจะถูกลบ", "Charging returns to normal (up to 100%) and all battery settings are removed.")
+        alert.addButton(withTitle: L("ถอนการติดตั้ง", "Uninstall"))
+        alert.addButton(withTitle: L("ยกเลิก", "Cancel"))
         if alert.runModal() == .alertFirstButtonReturn { manager.uninstall() }
     }
 }

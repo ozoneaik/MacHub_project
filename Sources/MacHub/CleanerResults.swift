@@ -8,11 +8,11 @@ struct CleanerResultsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ClassicNavBar(title: "ผลการสแกน") {
-                Button("สแกนใหม่") { model.startOver() }
+            ClassicNavBar(title: L("ผลการสแกน", "Scan results")) {
+                Button(L("สแกนใหม่", "Rescan")) { model.startOver() }
                     .buttonStyle(ClassicBarButtonStyle(isBack: true))
             } trailing: {
-                Button("เลือกที่แนะนำ") { model.selectSuggested() }
+                Button(L("เลือกที่แนะนำ", "Select suggested")) { model.selectSuggested() }
                     .buttonStyle(ClassicBarButtonStyle())
             }
             if model.foundCategories.isEmpty {
@@ -31,7 +31,7 @@ struct CleanerResultsView: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: "sparkles").font(.system(size: 44))
-            Text("เครื่องสะอาดแล้ว ไม่เจออะไรให้ลบ").font(Classic.font(17, bold: true))
+            Text(L("เครื่องสะอาดแล้ว ไม่เจออะไรให้ลบ", "All clean — nothing to remove")).font(Classic.font(17, bold: true))
         }
         .foregroundStyle(Classic.headerText)
         .embossed()
@@ -46,9 +46,10 @@ private struct ResultsSidebar: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                group("ปลอดภัย ลบได้เลย", safe: true)
-                group("ควรตรวจก่อน", safe: false,
-                      footer: "หมวดนี้ไม่ติ๊กให้อัตโนมัติ เพราะอาจเป็นไฟล์ที่คุณยังต้องใช้")
+                group(L("ปลอดภัย ลบได้เลย", "Safe to remove"), safe: true)
+                group(L("ควรตรวจก่อน", "Review first"), safe: false,
+                      footer: L("หมวดนี้ไม่ติ๊กให้อัตโนมัติ เพราะอาจเป็นไฟล์ที่คุณยังต้องใช้",
+                                "Not selected automatically — you may still need these files"))
             }
             .padding(10)
         }
@@ -117,7 +118,8 @@ private struct ResultsDetail: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(category.title).font(Classic.font(17, bold: true))
-                Text("\(count) รายการ · เลือก \(model.selectedItems(in: category).count)")
+                Text(L("\(count) รายการ · เลือก \(model.selectedItems(in: category).count)",
+                       "\(count) items · \(model.selectedItems(in: category).count) selected"))
                     .font(Classic.font(12))
                     .foregroundStyle(.secondary)
             }
@@ -157,8 +159,8 @@ private struct ItemRow: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Classic.chevron)
             }
             .buttonStyle(.plain)
-            .help("แสดงใน Finder")
-            .accessibilityLabel("แสดงใน Finder")
+            .help(L("แสดงใน Finder", "Show in Finder"))
+            .accessibilityLabel(L("แสดงใน Finder", "Show in Finder"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -183,7 +185,7 @@ private struct ItemRow: View {
 /// ป้ายส้ม "กำลังใช้" (โปรเจคที่เพิ่ง build → ไม่ติ๊กให้)
 private struct InUseBadge: View {
     var body: some View {
-        Text("กำลังใช้")
+        Text(L("กำลังใช้", "In use"))
             .font(Classic.font(10, bold: true))
             .foregroundStyle(.white)
             .padding(.horizontal, 6)
@@ -199,9 +201,10 @@ private struct ResultsToolbar: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("เลือกแล้ว \(model.selectedItems.totalBytes.byteText)")
+                Text(L("เลือกแล้ว", "Selected") + " \(model.selectedItems.totalBytes.byteText)")
                     .font(Classic.font(16, bold: true))
-                Text("จากที่เจอทั้งหมด \(model.allItems.totalBytes.byteText) · \(model.foundCategories.count) หมวด")
+                Text(L("จากที่เจอทั้งหมด \(model.allItems.totalBytes.byteText) · \(model.foundCategories.count) หมวด",
+                       "of \(model.allItems.totalBytes.byteText) found · \(model.foundCategories.count) categories"))
                     .font(Classic.font(11.5))
             }
             .foregroundStyle(.white)
@@ -209,7 +212,7 @@ private struct ResultsToolbar: View {
             Spacer()
             if model.isCleaning { ProgressView().controlSize(.small) }
             Button(role: .destructive) { model.isConfirming = true } label: {
-                Label("ย้ายไปถังขยะ…", systemImage: "trash")
+                Label(L("ย้ายไปถังขยะ…", "Move to Trash…"), systemImage: "trash")
             }
             .disabled(model.selected.isEmpty || model.isCleaning)
         }
@@ -230,9 +233,9 @@ struct CleanerConfirmView: View {
             Color.black.opacity(0.55)
                 .onTapGesture { model.isConfirming = false }
             VStack(spacing: 12) {
-                Text("ลบ \(model.selectedItems.totalBytes.byteText) ใช่ไหม?")
+                Text(L("ลบ \(model.selectedItems.totalBytes.byteText) ใช่ไหม?", "Remove \(model.selectedItems.totalBytes.byteText)?"))
                     .font(Classic.font(17, bold: true))
-                Text("ไฟล์จะถูกย้ายไปถังขยะ กู้คืนได้จนกว่าจะล้างถัง")
+                Text(L("ไฟล์จะถูกย้ายไปถังขยะ กู้คืนได้จนกว่าจะล้างถัง", "Files go to the Trash and can be restored until you empty it."))
                     .font(Classic.font(13))
                     .multilineTextAlignment(.center)
                 summary
@@ -262,13 +265,13 @@ struct CleanerConfirmView: View {
     /// ปุ่มหลัก = ย้ายไปถังขยะ (กู้คืนได้) / ลบถาวรเป็นทางเลือกรอง / esc = ยกเลิก
     private var buttons: some View {
         VStack(spacing: 8) {
-            AlertButton(title: "ย้ายไปถังขยะ", gradient: Classic.barButtonGradient) {
+            AlertButton(title: L("ย้ายไปถังขยะ", "Move to Trash"), gradient: Classic.barButtonGradient) {
                 model.clean(permanently: false)
             }
-            AlertButton(title: "ลบถาวรทันที", gradient: Classic.destructiveGradient) {
+            AlertButton(title: L("ลบถาวรทันที", "Delete permanently"), gradient: Classic.destructiveGradient) {
                 model.clean(permanently: true)
             }
-            AlertButton(title: "ยกเลิก", gradient: Classic.glossy(0x5A6C8C, 0x33456A, 0x2A3B5F, 0x223252)) {
+            AlertButton(title: L("ยกเลิก", "Cancel"), gradient: Classic.glossy(0x5A6C8C, 0x33456A, 0x2A3B5F, 0x223252)) {
                 model.isConfirming = false
             }
             .keyboardShortcut(.cancelAction)
@@ -293,7 +296,7 @@ private struct SummaryLine: View {
     var body: some View {
         let isTrash = category == .trash
         HStack {
-            Text(isTrash ? "ถังขยะ — ล้างถาวร กู้คืนไม่ได้" : "\(category.title) (\(count))")
+            Text(isTrash ? L("ถังขยะ — ล้างถาวร กู้คืนไม่ได้", "Trash — emptied, can't be undone") : "\(category.title) (\(count))")
             Spacer()
             Text(bytes.byteText).bold()
         }
@@ -331,7 +334,7 @@ struct CleanerDoneView: View {
     var body: some View {
         let outcome = model.outcome
         VStack(spacing: 0) {
-            ClassicNavBar(title: "เสร็จแล้ว")
+            ClassicNavBar(title: L("เสร็จแล้ว", "Done"))
             VStack(spacing: 16) {
                 DoneBadge()
                 Text(headline(outcome))
@@ -339,11 +342,11 @@ struct CleanerDoneView: View {
                     .foregroundStyle(Classic.navBorder)
                     .embossed()
                 ClassicSection(footer: footer(outcome)) {
-                    ClassicValueRow(title: "ย้ายไปถังขยะ", value: outcome.trashedBytes.byteText)
+                    ClassicValueRow(title: L("ย้ายไปถังขยะ", "Moved to Trash"), value: outcome.trashedBytes.byteText)
                     ClassicDivider()
-                    ClassicValueRow(title: "ลบถาวร", value: outcome.deletedBytes.byteText)
+                    ClassicValueRow(title: L("ลบถาวร", "Deleted permanently"), value: outcome.deletedBytes.byteText)
                     ClassicDivider()
-                    ClassicValueRow(title: "ดิสก์ว่างตอนนี้", value: model.disk.available.byteText)
+                    ClassicValueRow(title: L("ดิสก์ว่างตอนนี้", "Free space now"), value: model.disk.available.byteText)
                 }
                 Spacer(minLength: 0)
                 actions
@@ -355,9 +358,9 @@ struct CleanerDoneView: View {
 
     private var actions: some View {
         HStack(spacing: 12) {
-            Button("เปิดถังขยะ") { NSWorkspace.shared.open(FileRemover.trashURL) }
+            Button(L("เปิดถังขยะ", "Open Trash")) { NSWorkspace.shared.open(FileRemover.trashURL) }
                 .buttonStyle(ClassicLargeButtonStyle(prominent: false))
-            Button("เสร็จ") {
+            Button(L("เสร็จ", "Done")) {
                 model.startOver()
                 NSApp.keyWindow?.performClose(nil)
             }
@@ -368,17 +371,19 @@ struct CleanerDoneView: View {
     /// ลบถาวร = ได้พื้นที่คืนจริง / ย้ายไปถังขยะ = ยังไม่ได้คืนจนกว่าจะล้างถัง
     private func headline(_ outcome: CleanOutcome) -> String {
         outcome.deletedBytes > 0
-            ? "คืนพื้นที่ได้ \(outcome.deletedBytes.byteText)"
-            : "ย้ายไปถังขยะ \(outcome.trashedBytes.byteText)"
+            ? L("คืนพื้นที่ได้", "Freed") + " \(outcome.deletedBytes.byteText)"
+            : L("ย้ายไปถังขยะ", "Moved to Trash") + " \(outcome.trashedBytes.byteText)"
     }
 
     private func footer(_ outcome: CleanOutcome) -> String? {
         var lines: [String] = []
         if outcome.trashedBytes > 0 {
-            lines.append("ไฟล์ในถังขยะยังกินพื้นที่อยู่ ล้างถังเมื่อแน่ใจแล้วจึงจะได้พื้นที่คืน")
+            lines.append(L("ไฟล์ในถังขยะยังกินพื้นที่อยู่ ล้างถังเมื่อแน่ใจแล้วจึงจะได้พื้นที่คืน",
+                           "Files in the Trash still use space — empty it when you're sure to get the space back."))
         }
         if outcome.failedCount > 0 {
-            lines.append("ลบไม่สำเร็จ \(outcome.failedCount) รายการ (อาจถูกแอปอื่นใช้อยู่ หรือไม่มีสิทธิ์)")
+            lines.append(L("ลบไม่สำเร็จ \(outcome.failedCount) รายการ (อาจถูกแอปอื่นใช้อยู่ หรือไม่มีสิทธิ์)",
+                           "\(outcome.failedCount) items couldn't be removed (in use by another app, or no permission)."))
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }

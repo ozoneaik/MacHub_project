@@ -23,15 +23,18 @@ enum ShortcutConflictChecker {
         var result = machubConflicts(key, excluding: action)
         result += SystemShortcuts.conflicts(with: key)
         if GlobalHotKeyProbe.isTaken(key) {
-            result.append(ShortcutConflict(source: "แอปอื่น",
-                                           detail: "มีแอปจองคีย์ลัดนี้ไว้ทั้งระบบ (ระบุชื่อแอปไม่ได้)"))
+            result.append(ShortcutConflict(source: L("แอปอื่น", "Another app"),
+                                           detail: L("มีแอปจองคีย์ลัดนี้ไว้ทั้งระบบ (ระบุชื่อแอปไม่ได้)",
+                                                     "An app has reserved this shortcut system-wide (app name unknown)")))
         }
         // ไล่เมนูของทุกแอปใช้เวลาหลายร้อย ms → ทำบน background ไม่ให้หน้าจอค้าง
+        // (ข้อความเตรียมไว้ก่อน เพราะ L() อ่านภาษาจากค่าตั้ง)
         let apps = runningApps()
+        let appWord = L("แอป", "App"), menuWord = L("เมนู", "Menu")
         result += await Task.detached(priority: .userInitiated) {
             apps.flatMap { app in
                 MenuShortcutReader(pid: app.pid).menuPaths(matching: key)
-                    .map { ShortcutConflict(source: "แอป \(app.name)", detail: "เมนู \($0)") }
+                    .map { ShortcutConflict(source: "\(appWord) \(app.name)", detail: "\(menuWord) \($0)") }
             }
         }.value
         return result
@@ -47,7 +50,7 @@ enum ShortcutConflictChecker {
     private static func runningApps() -> [(name: String, pid: pid_t)] {
         NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
-            .map { ($0.localizedName ?? "ไม่ทราบชื่อ", $0.processIdentifier) }
+            .map { ($0.localizedName ?? L("ไม่ทราบชื่อ", "Unknown"), $0.processIdentifier) }
     }
 }
 
@@ -71,7 +74,7 @@ enum SystemShortcuts {
                   HotKey(keyCode: CGKeyCode(clamping: parameters[1]),
                          modifiers: CGEventFlags(rawValue: UInt64(parameters[2]))) == key
             else { return nil }
-            return ShortcutConflict(source: "ระบบ", detail: SystemHotKeyNames.name(for: Int(id) ?? -1))
+            return ShortcutConflict(source: L("ระบบ", "System"), detail: SystemHotKeyNames.name(for: Int(id) ?? -1))
         }
     }
 
@@ -82,7 +85,7 @@ enum SystemShortcuts {
             .flatMap { category in
                 category.shortcuts
                     .filter { $0.hotKey == key }
-                    .map { ShortcutConflict(source: "คีย์มาตรฐานของ Mac (\(category.title))", detail: $0.title) }
+                    .map { ShortcutConflict(source: L("คีย์มาตรฐานของ Mac", "Standard Mac shortcut") + " (\(category.title))", detail: $0.title) }
             }
     }
 }
@@ -108,20 +111,42 @@ extension MacShortcut {
 
 /// ชื่อของคีย์ลัดระบบตาม id ใน com.apple.symbolichotkeys (Apple ไม่ได้เปิดเผย ใช้รายการที่รู้กัน)
 enum SystemHotKeyNames {
-    private static let names: [Int: String] = [
-        7: "ย้ายโฟกัสไปที่ menu bar", 8: "ย้ายโฟกัสไปที่ Dock", 9: "ย้ายโฟกัสไปหน้าต่างที่ใช้อยู่",
-        10: "ย้ายโฟกัสไปที่ toolbar", 11: "ย้ายโฟกัสไปหน้าต่างลอย", 13: "เปลี่ยนวิธีย้ายโฟกัสด้วย Tab",
-        27: "สลับหน้าต่างถัดไป", 28: "จับภาพหน้าจอ บันทึกเป็นไฟล์", 29: "จับภาพหน้าจอ เก็บใน clipboard",
-        30: "จับภาพพื้นที่ที่เลือก บันทึกเป็นไฟล์", 31: "จับภาพพื้นที่ที่เลือก เก็บใน clipboard",
-        32: "Mission Control", 33: "หน้าต่างของแอป (App Exposé)", 36: "แสดงเดสก์ท็อป",
-        52: "เปิด/ปิดการซ่อน Dock", 57: "ย้ายโฟกัสไปที่ status menu",
-        60: "เลือกภาษาก่อนหน้า", 61: "เลือกภาษาถัดไป", 64: "ค้นหาด้วย Spotlight", 65: "หน้าต่างค้นหาของ Finder",
-        79: "เลื่อนไป Space ทางซ้าย", 81: "เลื่อนไป Space ทางขวา", 118: "ไปที่ Desktop 1", 119: "ไปที่ Desktop 2",
-        120: "ไปที่ Desktop 3", 121: "ไปที่ Desktop 4", 160: "Launchpad", 184: "ตัวเลือกจับภาพ / อัดหน้าจอ",
+    /// id → (ไทย, English)
+    private static let names: [Int: (thai: String, english: String)] = [
+        7: ("ย้ายโฟกัสไปที่ menu bar", "Move focus to the menu bar"),
+        8: ("ย้ายโฟกัสไปที่ Dock", "Move focus to the Dock"),
+        9: ("ย้ายโฟกัสไปหน้าต่างที่ใช้อยู่", "Move focus to the active window"),
+        10: ("ย้ายโฟกัสไปที่ toolbar", "Move focus to the window toolbar"),
+        11: ("ย้ายโฟกัสไปหน้าต่างลอย", "Move focus to the floating window"),
+        13: ("เปลี่ยนวิธีย้ายโฟกัสด้วย Tab", "Change the way Tab moves focus"),
+        27: ("สลับหน้าต่างถัดไป", "Move focus to next window"),
+        28: ("จับภาพหน้าจอ บันทึกเป็นไฟล์", "Save picture of screen as a file"),
+        29: ("จับภาพหน้าจอ เก็บใน clipboard", "Copy picture of screen to the clipboard"),
+        30: ("จับภาพพื้นที่ที่เลือก บันทึกเป็นไฟล์", "Save picture of selected area as a file"),
+        31: ("จับภาพพื้นที่ที่เลือก เก็บใน clipboard", "Copy picture of selected area to the clipboard"),
+        32: ("Mission Control", "Mission Control"),
+        33: ("หน้าต่างของแอป (App Exposé)", "Application windows"),
+        36: ("แสดงเดสก์ท็อป", "Show Desktop"),
+        52: ("เปิด/ปิดการซ่อน Dock", "Turn Dock hiding on/off"),
+        57: ("ย้ายโฟกัสไปที่ status menu", "Move focus to status menus"),
+        60: ("เลือกภาษาก่อนหน้า", "Select the previous input source"),
+        61: ("เลือกภาษาถัดไป", "Select next source in Input menu"),
+        64: ("ค้นหาด้วย Spotlight", "Show Spotlight search"),
+        65: ("หน้าต่างค้นหาของ Finder", "Show Finder search window"),
+        79: ("เลื่อนไป Space ทางซ้าย", "Move left a space"),
+        81: ("เลื่อนไป Space ทางขวา", "Move right a space"),
+        118: ("ไปที่ Desktop 1", "Switch to Desktop 1"), 119: ("ไปที่ Desktop 2", "Switch to Desktop 2"),
+        120: ("ไปที่ Desktop 3", "Switch to Desktop 3"), 121: ("ไปที่ Desktop 4", "Switch to Desktop 4"),
+        160: ("Launchpad", "Show Launchpad"),
+        184: ("ตัวเลือกจับภาพ / อัดหน้าจอ", "Screenshot and recording options"),
     ]
 
     static func name(for id: Int) -> String {
-        names[id] ?? "คีย์ลัดของระบบ (หมายเลข \(id)) ใน System Settings › Keyboard › Keyboard Shortcuts"
+        guard let name = names[id] else {
+            return L("คีย์ลัดของระบบ (หมายเลข \(id)) ใน System Settings › Keyboard › Keyboard Shortcuts",
+                     "System shortcut #\(id) in System Settings › Keyboard › Keyboard Shortcuts")
+        }
+        return L(name.thai, name.english)
     }
 }
 

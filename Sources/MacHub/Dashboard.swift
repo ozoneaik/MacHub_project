@@ -10,7 +10,10 @@ final class DashboardModel: ObservableObject {
     /// เก็บอุณหภูมิจุดที่ร้อนที่สุดย้อนหลังกี่ค่า (30 × 2 วินาที = 1 นาที)
     static let historyLength = 30
     /// เช่น "1 นาทีล่าสุด" (คำนวณจากจำนวนค่า × รอบอ่าน)
-    static let historyLabel = "\(Int(Double(historyLength) * AppConstants.refreshInterval / 60)) นาทีล่าสุด"
+    static var historyLabel: String {
+        let minutes = Int(Double(historyLength) * AppConstants.refreshInterval / 60)
+        return L("\(minutes) นาทีล่าสุด", "Last \(minutes) min")
+    }
 
     let battery: BatteryManager
     let keyboard: KeyboardInterceptor
@@ -71,8 +74,8 @@ struct DashboardView: View {
     @ViewBuilder
     private var navigationBar: some View {
         if isShowingSensors {
-            ClassicNavBar(title: "เซ็นเซอร์ทั้งหมด") {
-                Button("กลับ") { showingSensors = false }
+            ClassicNavBar(title: L("เซ็นเซอร์ทั้งหมด", "All sensors")) {
+                Button(L("กลับ", "Back")) { showingSensors = false }
                     .buttonStyle(ClassicBarButtonStyle(isBack: true))
                     .keyboardShortcut(.cancelAction)
             } trailing: {
@@ -83,12 +86,12 @@ struct DashboardView: View {
                 Button { perform(.openSettings(nil)) } label: { Image(systemName: "gearshape.fill") }
                     .buttonStyle(ClassicBarButtonStyle())
                     .keyboardShortcut(",")
-                    .accessibilityLabel("ตั้งค่า")
+                    .accessibilityLabel(L("ตั้งค่า", "Settings"))
             } trailing: {
-                Button("ออก") { perform(.quit) }
+                Button(L("ออก", "Quit")) { perform(.quit) }
                     .buttonStyle(ClassicBarButtonStyle())
                     .keyboardShortcut("q")
-                    .accessibilityLabel("ออกจาก MacHub")
+                    .accessibilityLabel(L("ออกจาก MacHub", "Quit MacHub"))
             }
         }
     }
@@ -111,7 +114,7 @@ struct DashboardView: View {
                               showBattery: settings.showBatteryInDashboard)
             }
             QuickActions(perform: perform)
-            Button("สร้างโดย ozoneaik") { perform(.showAbout) }
+            Button(L("สร้างโดย ozoneaik", "Made by ozoneaik")) { perform(.showAbout) }
                 .buttonStyle(.plain)
                 .font(Classic.font(11, bold: true))
                 .foregroundStyle(LinearGradient.brand)
@@ -129,7 +132,7 @@ private struct TemperatureSection: View {
 
     var body: some View {
         let sensorCount = snapshot?.sensors.count ?? 0
-        ClassicSection(header: "อุณหภูมิ") {
+        ClassicSection(header: L("อุณหภูมิ", "Temperature")) {
             HottestRow(sensor: snapshot?.hottest, history: history)
             ForEach(snapshot?.mainGroups ?? [], id: \.label) { group in
                 ClassicDivider()
@@ -138,7 +141,7 @@ private struct TemperatureSection: View {
             ClassicDivider()
             Button(action: showSensors) {
                 HStack {
-                    Text("เซ็นเซอร์ทั้งหมด")
+                    Text(L("เซ็นเซอร์ทั้งหมด", "All sensors"))
                     Spacer()
                     Text("\(sensorCount)").classicValue()
                     ClassicChevron()
@@ -164,7 +167,7 @@ private struct HottestRow: View {
                     .font(Classic.font(26, bold: true))
                     .monospacedDigit()
                     .foregroundStyle(heat.textColor)
-                Text(sensor?.name ?? "อ่านไม่ได้")
+                Text(sensor?.name ?? L("อ่านไม่ได้", "Unavailable"))
                     .font(Classic.font(11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -173,7 +176,7 @@ private struct HottestRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Sparkline(values: history, color: heat.color)
                     .frame(width: 110, height: 32)
-                    .accessibilityLabel("กราฟอุณหภูมิ\(DashboardModel.historyLabel)")
+                    .accessibilityLabel(L("กราฟอุณหภูมิ", "Temperature chart, ") + DashboardModel.historyLabel)
                 Text(DashboardModel.historyLabel).font(Classic.font(10)).foregroundStyle(.secondary)
             }
         }
@@ -190,7 +193,8 @@ private struct GroupRow: View {
             HStack {
                 Text(group.label)
                 Spacer()
-                Text("เฉลี่ย \(group.average.celsiusText()) · สูงสุด \(group.hottest.value.celsiusText(decimals: 0, unit: "°"))")
+                Text(L("เฉลี่ย", "Avg") + " \(group.average.celsiusText()) · " + L("สูงสุด", "Max")
+                     + " \(group.hottest.value.celsiusText(decimals: 0, unit: "°"))")
                     .classicValue()
             }
             ClassicMeter(fraction: group.average / 100, tint: HeatLevel(celsius: group.hottest.value).color)
@@ -206,7 +210,7 @@ private struct SystemSection: View {
     let showBattery: Bool
 
     var body: some View {
-        ClassicSection(header: "ระบบ", footer: otherTemperatures) {
+        ClassicSection(header: L("ระบบ", "System"), footer: otherTemperatures) {
             VStack(spacing: 6) {
                 HStack {
                     Text("RAM")
@@ -240,7 +244,7 @@ private struct BatteryRow: View {
         if let status = battery.freshStatus {
             VStack(spacing: 6) {
                 HStack {
-                    Text("แบต \(status.percent)%")
+                    Text(L("แบต", "Battery") + " \(status.percent)%")
                     Spacer()
                     Text(battery.chargeState(status)).classicValue()
                 }
@@ -268,19 +272,19 @@ private struct QuickActions: View {
         let items = [
             QuickAction(section: .clipboard, title: "Clipboard", detail: HotKey.clipboard.display,
                         action: .openClipboard),
-            QuickAction(section: .colorPicker, title: "เลือกสี", detail: HotKey.colorPicker.display,
+            QuickAction(section: .colorPicker, title: L("เลือกสี", "Color"), detail: HotKey.colorPicker.display,
                         action: .pickColor),
-            QuickAction(section: .cleaningLock, title: "ล็อกคีย์บอร์ด",
+            QuickAction(section: .cleaningLock, title: L("ล็อกคีย์บอร์ด", "Key lock"),
                         detail: AppSettings.durationText(settings.cleaningLockDuration), action: .startCleaningLock),
-            QuickAction(icon: "command", color: .indigo, title: "คีย์ลัด Mac", detail: HotKey.shortcuts.display,
+            QuickAction(icon: "command", color: .indigo, title: L("คีย์ลัด Mac", "Shortcuts"), detail: HotKey.shortcuts.display,
                         action: .showShortcuts),
-            QuickAction(icon: "sparkles", color: .purple, title: "ล้างเครื่อง", detail: "สแกนดิสก์",
+            QuickAction(icon: "sparkles", color: .purple, title: L("ล้างเครื่อง", "Clean"), detail: L("สแกนดิสก์", "Scan disk"),
                         action: .openCleaner),
         ].filter { $0.section.map { settings.isEnabled($0) } ?? true }
 
         if !items.isEmpty {
             VStack(spacing: 8) {
-                ClassicHeader(title: "เครื่องมือ")
+                ClassicHeader(title: L("เครื่องมือ", "Tools"))
                 HStack(alignment: .top, spacing: 4) {
                     ForEach(items, id: \.title) { item in
                         QuickActionButton(item: item) { perform(item.action) }
@@ -349,7 +353,7 @@ private struct AccessibilityBanner: View {
         if !keyboard.isRunning {
             let shape = RoundedRectangle(cornerRadius: 9)
             Button(action: open) {
-                Label("ยังไม่ได้สิทธิ์ Accessibility — คีย์ลัดยังใช้ไม่ได้", systemImage: "exclamationmark.triangle.fill")
+                Label(L("ยังไม่ได้สิทธิ์ Accessibility — คีย์ลัดยังใช้ไม่ได้", "No Accessibility permission — shortcuts won't work yet"), systemImage: "exclamationmark.triangle.fill")
                     .font(Classic.font(12, bold: true))
                     .foregroundStyle(Color(hex: 0x6B4A00))
                     .frame(maxWidth: .infinity, alignment: .leading)

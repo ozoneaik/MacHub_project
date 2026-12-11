@@ -15,7 +15,7 @@ struct HotKeySettingsSection: View {
     @State private var notes: [HotKeyAction: String] = [:]
 
     var body: some View {
-        ClassicSection(header: "ปุ่มลัด", footer: footer) {
+        ClassicSection(header: L("ปุ่มลัด", "Shortcuts"), footer: footer) {
             ForEach(Array(HotKeyAction.allCases.enumerated()), id: \.element) { index, action in
                 if index > 0 { ClassicDivider() }
                 HotKeyRow(action: action, state: state(of: action), note: notes[action],
@@ -29,8 +29,9 @@ struct HotKeySettingsSection: View {
 
     private var footer: String {
         keyboard.isRunning
-            ? "กดปุ่มทางขวาแล้วกดคีย์ลัดใหม่ (ต้องมี ⌘ ⌃ หรือ ⌥) · esc = ยกเลิก"
-            : "ต้องได้สิทธิ์ Accessibility ก่อนถึงจะตั้งคีย์ลัดได้"
+            ? L("กดปุ่มทางขวาแล้วกดคีย์ลัดใหม่ (ต้องมี ⌘ ⌃ หรือ ⌥) · esc = ยกเลิก",
+                "Click the button, then press the new shortcut (needs ⌘ ⌃ or ⌥) · esc = cancel")
+            : L("ต้องได้สิทธิ์ Accessibility ก่อนถึงจะตั้งคีย์ลัดได้", "Accessibility permission is needed to set shortcuts")
     }
 
     private func state(of action: HotKeyAction) -> HotKeyRow.State {
@@ -76,7 +77,7 @@ struct HotKeySettingsSection: View {
         }
         settings.setHotKey(key, for: action)
         let outside = conflicts.filter { $0.swapWith == nil }
-        notes[action] = outside.isEmpty ? nil : "ซ้ำกับ " + outside.map(\.line).joined(separator: " · ")
+        notes[action] = outside.isEmpty ? nil : L("ซ้ำกับ ", "Conflicts with ") + outside.map(\.line).joined(separator: " · ")
     }
 
     private func reset(_ action: HotKeyAction) {
@@ -111,8 +112,8 @@ private struct HotKeyRow: View {
             Spacer()
             if showsReset {
                 Button(action: reset) { Image(systemName: "arrow.counterclockwise") }
-                    .help("กลับไปใช้ \(action.defaultKey.display)")
-                    .accessibilityLabel("คืนค่าเริ่มต้น")
+                    .help(L("กลับไปใช้", "Reset to") + " \(action.defaultKey.display)")
+                    .accessibilityLabel(L("คืนค่าเริ่มต้น", "Reset to default"))
             }
             Button(action: record) { label.frame(minWidth: 110) }
                 .disabled(state != .idle(action.current))
@@ -130,8 +131,8 @@ private struct HotKeyRow: View {
     private var label: some View {
         switch state {
         case .idle(let key): Text(key.display).monospaced()
-        case .recording: Text("กดคีย์ลัดใหม่…")
-        case .checking: HStack(spacing: 6) { ProgressView().controlSize(.small); Text("กำลังตรวจ…") }
+        case .recording: Text(L("กดคีย์ลัดใหม่…", "Press shortcut…"))
+        case .checking: HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("กำลังตรวจ…", "Checking…")) }
         }
     }
 }
@@ -146,17 +147,18 @@ enum ConflictAlert {
     static func confirm(key: HotKey, for action: HotKeyAction, conflicts: [ShortcutConflict]) -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "\(key.display) ซ้ำกับคีย์ลัดอื่น \(conflicts.count) จุด"
+        alert.messageText = L("\(key.display) ซ้ำกับคีย์ลัดอื่น \(conflicts.count) จุด",
+                              "\(key.display) conflicts with \(conflicts.count) other shortcut(s)")
         alert.informativeText = listText(conflicts) + "\n\n" + consequences(of: conflicts, previous: action.current)
-        alert.addButton(withTitle: "ยกเลิก")  // ปุ่มแรก = ปุ่ม default (กด ⏎) → ปลอดภัยไว้ก่อน
-        alert.addButton(withTitle: "ใช้คีย์ลัดนี้ต่อ")
+        alert.addButton(withTitle: L("ยกเลิก", "Cancel"))  // ปุ่มแรก = ปุ่ม default (กด ⏎) → ปลอดภัยไว้ก่อน
+        alert.addButton(withTitle: L("ใช้คีย์ลัดนี้ต่อ", "Use it anyway"))
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertSecondButtonReturn
     }
 
     private static func listText(_ conflicts: [ShortcutConflict]) -> String {
         var lines = conflicts.prefix(maxLines).map { "• " + $0.line }
-        if conflicts.count > maxLines { lines.append("และอีก \(conflicts.count - maxLines) จุด") }
+        if conflicts.count > maxLines { lines.append(L("และอีก \(conflicts.count - maxLines) จุด", "and \(conflicts.count - maxLines) more")) }
         return lines.joined(separator: "\n")
     }
 
@@ -164,10 +166,12 @@ enum ConflictAlert {
     private static func consequences(of conflicts: [ShortcutConflict], previous: HotKey) -> String {
         var notes: [String] = []
         if conflicts.contains(where: { $0.swapWith == nil }) {
-            notes.append("ถ้าใช้ต่อ MacHub จะดักคีย์นี้ก่อน คำสั่งเดิมของระบบหรือแอปนั้นจะใช้ไม่ได้ตอน MacHub เปิดอยู่")
+            notes.append(L("ถ้าใช้ต่อ MacHub จะดักคีย์นี้ก่อน คำสั่งเดิมของระบบหรือแอปนั้นจะใช้ไม่ได้ตอน MacHub เปิดอยู่",
+                            "MacHub will catch this key first, so the original command won't work while MacHub is running."))
         }
         for other in conflicts.compactMap(\.swapWith) {
-            notes.append("ปุ่มลัด \"\(other.title)\" จะสลับไปใช้ \(previous.display) แทน")
+            notes.append(L("ปุ่มลัด \"\(other.title)\" จะสลับไปใช้ \(previous.display) แทน",
+                            "\"\(other.title)\" will switch to \(previous.display)."))
         }
         return notes.joined(separator: "\n")
     }

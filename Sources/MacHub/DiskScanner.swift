@@ -53,7 +53,7 @@ struct DiskScanner {
     /// ถังขยะทั้งถัง = 1 รายการ (ลบ = ล้างถังถาวร)
     private func trashItems() throws -> [CleanItem] {
         let trash = home.appendingPathComponent(".Trash")
-        return try [makeItem(trash, category: .trash, name: "ถังขยะ")].compactMap { $0 }
+        return try [makeItem(trash, category: .trash, name: L("ถังขยะ", "Trash"))].compactMap { $0 }
     }
 
     /// ไฟล์ใน Downloads ที่ไม่ได้เปิดนาน

@@ -21,9 +21,9 @@ enum Permissions {
         guard !granted else { return true }
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = "ต้องอนุญาตสิทธิ์ Accessibility ให้ MacHub ก่อน"
-        alert.addButton(withTitle: "เปิด System Settings")
-        alert.addButton(withTitle: "ยกเลิก")
+        alert.informativeText = L("ต้องอนุญาตสิทธิ์ Accessibility ให้ MacHub ก่อน", "MacHub needs Accessibility permission first.")
+        alert.addButton(withTitle: L("เปิด System Settings", "Open System Settings"))
+        alert.addButton(withTitle: L("ยกเลิก", "Cancel"))
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn { openAccessibilitySettings() }
         return false

@@ -369,7 +369,7 @@ struct ClassicSwitch: View {
             .overlay(Capsule().strokeBorder(isOn ? Color(hex: 0x21579C) : Color(hex: 0x9C9C9C)))
         }
         .buttonStyle(.plain)
-        .accessibilityValue(isOn ? "เปิด" : "ปิด")
+        .accessibilityValue(isOn ? L("เปิด", "On") : L("ปิด", "Off"))
     }
 
     private var knob: some View {
@@ -519,7 +519,8 @@ struct ClassicCheckbox: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityValue(state == .on ? "เลือกแล้ว" : state == .off ? "ไม่ได้เลือก" : "เลือกบางส่วน")
+        .accessibilityValue(state == .on ? L("เลือกแล้ว", "Selected")
+                            : state == .off ? L("ไม่ได้เลือก", "Not selected") : L("เลือกบางส่วน", "Partly selected"))
     }
 }
 

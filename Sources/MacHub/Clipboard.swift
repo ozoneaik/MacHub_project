@@ -311,7 +311,7 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
         let rootView = ClipboardView(manager: manager, state: state) { [weak self] item in
             self?.pick(item)
         }
-        panel.contentView = NSHostingView(rootView: rootView)
+        panel.contentView = NSHostingView(rootView: rootView.refreshesOnLanguageChange())
         return panel
     }
 }
@@ -332,7 +332,7 @@ struct ClipboardView: View {
             // ช่องค้นหา
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("ค้นหาใน clipboard...", text: $state.query)
+                TextField(L("ค้นหาใน clipboard...", "Search clipboard..."), text: $state.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .focused($isSearchFocused)
@@ -343,7 +343,9 @@ struct ClipboardView: View {
 
             if list.isEmpty {
                 Spacer()
-                Text(manager.items.isEmpty ? "ยังไม่มีประวัติ ลอง copy อะไรสักอย่าง" : "ไม่พบรายการที่ค้นหา")
+                Text(manager.items.isEmpty
+                     ? L("ยังไม่มีประวัติ ลอง copy อะไรสักอย่าง", "No history yet. Try copying something.")
+                     : L("ไม่พบรายการที่ค้นหา", "No matching items"))
                     .foregroundStyle(.secondary)
                 Spacer()
             } else {
@@ -369,7 +371,7 @@ struct ClipboardView: View {
 
             Divider()
 
-            Text("↑↓ เลือก    ⏎ วาง    esc ปิด")
+            Text(L("↑↓ เลือก    ⏎ วาง    esc ปิด", "↑↓ select    ⏎ paste    esc close"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(8)
@@ -403,7 +405,7 @@ struct ClipRow: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 64, height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
-                Text("รูปภาพ \(Int(image.size.width))×\(Int(image.size.height))")
+                Text(L("รูปภาพ", "Image") + " \(Int(image.size.width))×\(Int(image.size.height))")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
 
@@ -416,7 +418,7 @@ struct ClipRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(files.count == 1
                          ? files[0].url.lastPathComponent
-                         : "\(files.count) ไฟล์: " + files.map(\.url.lastPathComponent).joined(separator: ", "))
+                         : L("\(files.count) ไฟล์: ", "\(files.count) files: ") + files.map(\.url.lastPathComponent).joined(separator: ", "))
                         .font(.system(size: 13))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -442,7 +444,9 @@ struct ClipRow: View {
     }
 
     private func fileSubtitle(_ files: [ClipFile]) -> String {
-        if files.allSatisfy(\.isImage) { return files.count == 1 ? "ไฟล์รูป · วางเป็นรูป" : "ไฟล์รูป · วางเป็นรูปทั้งหมด" }
+        if files.allSatisfy(\.isImage) { return files.count == 1
+            ? L("ไฟล์รูป · วางเป็นรูป", "Image file · pastes as image")
+            : L("ไฟล์รูป · วางเป็นรูปทั้งหมด", "Image files · pastes as images") }
         return files[0].url.deletingLastPathComponent().path
     }
 }

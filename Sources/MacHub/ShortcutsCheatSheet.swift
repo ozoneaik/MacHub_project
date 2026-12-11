@@ -61,85 +61,108 @@ enum ShortcutCatalog {
         return all.compactMap { $0.filtered(by: trimmed) }
     }
 
-    private static let basics = ShortcutCategory(title: "พื้นฐาน", icon: "doc.on.doc.fill", color: .blue, shortcuts: [
-        MacShortcut("⌘ C", "คัดลอก (Copy)"),
-        MacShortcut("⌘ X", "ตัด (Cut)"),
-        MacShortcut("⌘ V", "วาง (Paste)"),
-        MacShortcut("⌥ ⇧ ⌘ V", "วางแบบไม่เอารูปแบบ (Paste and Match Style)", note: "ได้แค่ข้อความ ไม่เอาฟอนต์/สีมาด้วย"),
-        MacShortcut("⌘ Z", "ย้อนกลับ (Undo)"),
-        MacShortcut("⇧ ⌘ Z", "ทำซ้ำ (Redo)"),
-        MacShortcut("⌘ A", "เลือกทั้งหมด (Select All)"),
-        MacShortcut("⌘ F", "ค้นหา (Find)"),
-        MacShortcut("⌘ S", "บันทึก (Save)"),
-        MacShortcut("⌘ P", "พิมพ์ (Print)"),
-        MacShortcut("⌘ ,", "เปิดการตั้งค่าของแอป (Settings)"),
-    ])
+    // แต่ละหมวดเป็น computed (static var) → เปลี่ยนภาษาแล้วข้อความเปลี่ยนตาม
 
-    private static let screenshot = ShortcutCategory(title: "จับภาพหน้าจอ", icon: "camera.viewfinder", color: .pink, shortcuts: [
-        MacShortcut("⇧ ⌘ 3", "จับทั้งหน้าจอ (Screenshot)"),
-        MacShortcut("⇧ ⌘ 4", "ลากเลือกพื้นที่"),
-        MacShortcut("⇧ ⌘ 4 Space", "จับเฉพาะหน้าต่าง", note: "กด ⇧⌘4 ก่อน แล้วกด Space แล้วคลิกหน้าต่าง"),
-        MacShortcut("⇧ ⌘ 5", "เครื่องมือจับภาพ / อัดวิดีโอหน้าจอ (Screen Record)"),
-        MacShortcut("⌃ ⇧ ⌘ 4", "ลากเลือกพื้นที่ → เก็บใน clipboard", note: "เติม ⌃ กับแบบไหนก็ได้ = ไม่บันทึกไฟล์ แต่ copy ไว้วางต่อ"),
-    ])
+    private static var basics: ShortcutCategory {
+        ShortcutCategory(title: L("พื้นฐาน", "Basics"), icon: "doc.on.doc.fill", color: .blue, shortcuts: [
+            MacShortcut("⌘ C", L("คัดลอก (Copy)", "Copy")),
+            MacShortcut("⌘ X", L("ตัด (Cut)", "Cut")),
+            MacShortcut("⌘ V", L("วาง (Paste)", "Paste")),
+            MacShortcut("⌥ ⇧ ⌘ V", L("วางแบบไม่เอารูปแบบ (Paste and Match Style)", "Paste and Match Style"),
+                        note: L("ได้แค่ข้อความ ไม่เอาฟอนต์/สีมาด้วย", "Text only, without fonts or colors")),
+            MacShortcut("⌘ Z", L("ย้อนกลับ (Undo)", "Undo")),
+            MacShortcut("⇧ ⌘ Z", L("ทำซ้ำ (Redo)", "Redo")),
+            MacShortcut("⌘ A", L("เลือกทั้งหมด (Select All)", "Select All")),
+            MacShortcut("⌘ F", L("ค้นหา (Find)", "Find")),
+            MacShortcut("⌘ S", L("บันทึก (Save)", "Save")),
+            MacShortcut("⌘ P", L("พิมพ์ (Print)", "Print")),
+            MacShortcut("⌘ ,", L("เปิดการตั้งค่าของแอป (Settings)", "Open the app's Settings")),
+        ])
+    }
 
-    private static let typing = ShortcutCategory(title: "Emoji & การพิมพ์", icon: "face.smiling.inverse", color: .orange, shortcuts: [
-        MacShortcut("⌃ ⌘ Space", "เปิดหน้าต่าง Emoji & สัญลักษณ์"),
-        MacShortcut("🌐 E", "เปิด Emoji (Mac รุ่นใหม่ที่มีปุ่ม 🌐/fn)"),
-        MacShortcut("⌃ Space", "สลับภาษา ไทย/อังกฤษ", note: "หรือกด Caps Lock / 🌐 แล้วแต่ตั้งไว้"),
-        MacShortcut("⌥ ⌫", "ลบทีละคำ"),
-        MacShortcut("⌘ ⌫", "ลบถึงต้นบรรทัด"),
-        MacShortcut("fn ⌫", "ลบไปข้างหน้า (Forward Delete)"),
-        MacShortcut("⌥ ← →", "เลื่อน cursor ทีละคำ"),
-        MacShortcut("⌘ ← →", "ไปต้นบรรทัด / ท้ายบรรทัด"),
-        MacShortcut("⌘ ↑ ↓", "ไปต้นเอกสาร / ท้ายเอกสาร"),
-        MacShortcut("⇧ + ปุ่มลูกศร", "เลือกข้อความ", note: "ใช้ร่วมกับ ⌥ หรือ ⌘ ได้ เช่น ⇧⌥← เลือกทีละคำ"),
-    ])
+    private static var screenshot: ShortcutCategory {
+        ShortcutCategory(title: L("จับภาพหน้าจอ", "Screenshots"), icon: "camera.viewfinder", color: .pink, shortcuts: [
+            MacShortcut("⇧ ⌘ 3", L("จับทั้งหน้าจอ (Screenshot)", "Capture the whole screen")),
+            MacShortcut("⇧ ⌘ 4", L("ลากเลือกพื้นที่", "Capture a selected area")),
+            MacShortcut("⇧ ⌘ 4 Space", L("จับเฉพาะหน้าต่าง", "Capture a window"),
+                        note: L("กด ⇧⌘4 ก่อน แล้วกด Space แล้วคลิกหน้าต่าง", "Press ⇧⌘4, then Space, then click a window")),
+            MacShortcut("⇧ ⌘ 5", L("เครื่องมือจับภาพ / อัดวิดีโอหน้าจอ (Screen Record)", "Screenshot & screen recording tools")),
+            MacShortcut("⌃ ⇧ ⌘ 4", L("ลากเลือกพื้นที่ → เก็บใน clipboard", "Capture an area to the clipboard"),
+                        note: L("เติม ⌃ กับแบบไหนก็ได้ = ไม่บันทึกไฟล์ แต่ copy ไว้วางต่อ",
+                                "Add ⌃ to any of these to copy instead of saving a file")),
+        ])
+    }
 
-    private static let windows = ShortcutCategory(title: "หน้าต่าง & แอป", icon: "macwindow", color: .purple, shortcuts: [
-        MacShortcut("⌘ Tab", "สลับแอป"),
-        MacShortcut("⌘ `", "สลับหน้าต่างในแอปเดียวกัน"),
-        MacShortcut("⌘ N", "หน้าต่างใหม่"),
-        MacShortcut("⌘ T", "แท็บใหม่"),
-        MacShortcut("⌘ W", "ปิดหน้าต่าง / แท็บ"),
-        MacShortcut("⌘ Q", "ออกจากแอป (Quit)"),
-        MacShortcut("⌘ H", "ซ่อนแอป (Hide)"),
-        MacShortcut("⌥ ⌘ H", "ซ่อนแอปอื่นทั้งหมด"),
-        MacShortcut("⌘ M", "ย่อหน้าต่างลง Dock (Minimize)"),
-        MacShortcut("⌃ ⌘ F", "เต็มจอ (Full Screen)"),
-        MacShortcut("⌥ ⌘ Esc", "บังคับปิดแอปที่ค้าง (Force Quit)"),
-        MacShortcut("⌃ ↑", "Mission Control (ดูทุกหน้าต่าง)"),
-        MacShortcut("⌃ ← →", "สลับ Desktop (Space)"),
-    ])
+    private static var typing: ShortcutCategory {
+        ShortcutCategory(title: L("Emoji & การพิมพ์", "Emoji & Typing"), icon: "face.smiling.inverse", color: .orange, shortcuts: [
+            MacShortcut("⌃ ⌘ Space", L("เปิดหน้าต่าง Emoji & สัญลักษณ์", "Emoji & Symbols")),
+            MacShortcut("🌐 E", L("เปิด Emoji (Mac รุ่นใหม่ที่มีปุ่ม 🌐/fn)", "Emoji (newer Macs with the 🌐/fn key)")),
+            MacShortcut("⌃ Space", L("สลับภาษา ไทย/อังกฤษ", "Switch input language"),
+                        note: L("หรือกด Caps Lock / 🌐 แล้วแต่ตั้งไว้", "Or Caps Lock / 🌐, depending on your settings")),
+            MacShortcut("⌥ ⌫", L("ลบทีละคำ", "Delete a word")),
+            MacShortcut("⌘ ⌫", L("ลบถึงต้นบรรทัด", "Delete to start of line")),
+            MacShortcut("fn ⌫", L("ลบไปข้างหน้า (Forward Delete)", "Forward Delete")),
+            MacShortcut("⌥ ← →", L("เลื่อน cursor ทีละคำ", "Move the cursor by word")),
+            MacShortcut("⌘ ← →", L("ไปต้นบรรทัด / ท้ายบรรทัด", "Go to start / end of line")),
+            MacShortcut("⌘ ↑ ↓", L("ไปต้นเอกสาร / ท้ายเอกสาร", "Go to start / end of document")),
+            MacShortcut("⇧ + " + L("ปุ่มลูกศร", "Arrows"), L("เลือกข้อความ", "Select text"),
+                        note: L("ใช้ร่วมกับ ⌥ หรือ ⌘ ได้ เช่น ⇧⌥← เลือกทีละคำ", "Combine with ⌥ or ⌘, e.g. ⇧⌥← selects by word")),
+        ])
+    }
 
-    private static let finder = ShortcutCategory(title: "Finder & ไฟล์", icon: "folder.fill", color: .teal, shortcuts: [
-        MacShortcut("Space", "ดูไฟล์ด่วน (Quick Look)"),
-        MacShortcut("⏎", "เปลี่ยนชื่อไฟล์"),
-        MacShortcut("⌘ D", "ทำสำเนาไฟล์ (Duplicate)"),
-        MacShortcut("⌥ ⌘ V", "ย้ายไฟล์ (Move)", note: "กด ⌘C ที่ไฟล์ก่อน แล้ว ⌥⌘V ที่ปลายทาง"),
-        MacShortcut("⇧ ⌘ N", "สร้างโฟลเดอร์ใหม่"),
-        MacShortcut("⌘ I", "ดูข้อมูลไฟล์ (Get Info)"),
-        MacShortcut("⌘ ⌫", "ย้ายลงถังขยะ"),
-        MacShortcut("⇧ ⌘ ⌫", "ล้างถังขยะ"),
-        MacShortcut("⇧ ⌘ G", "ไปยังโฟลเดอร์ (พิมพ์ path)"),
-        MacShortcut("⇧ ⌘ .", "แสดง / ซ่อนไฟล์ที่ซ่อนอยู่"),
-        MacShortcut("⌘ ↑", "ขึ้นไปโฟลเดอร์แม่"),
-    ])
+    private static var windows: ShortcutCategory {
+        ShortcutCategory(title: L("หน้าต่าง & แอป", "Windows & Apps"), icon: "macwindow", color: .purple, shortcuts: [
+            MacShortcut("⌘ Tab", L("สลับแอป", "Switch apps")),
+            MacShortcut("⌘ `", L("สลับหน้าต่างในแอปเดียวกัน", "Switch windows of the same app")),
+            MacShortcut("⌘ N", L("หน้าต่างใหม่", "New window")),
+            MacShortcut("⌘ T", L("แท็บใหม่", "New tab")),
+            MacShortcut("⌘ W", L("ปิดหน้าต่าง / แท็บ", "Close window / tab")),
+            MacShortcut("⌘ Q", L("ออกจากแอป (Quit)", "Quit the app")),
+            MacShortcut("⌘ H", L("ซ่อนแอป (Hide)", "Hide the app")),
+            MacShortcut("⌥ ⌘ H", L("ซ่อนแอปอื่นทั้งหมด", "Hide all other apps")),
+            MacShortcut("⌘ M", L("ย่อหน้าต่างลง Dock (Minimize)", "Minimize to the Dock")),
+            MacShortcut("⌃ ⌘ F", L("เต็มจอ (Full Screen)", "Full Screen")),
+            MacShortcut("⌥ ⌘ Esc", L("บังคับปิดแอปที่ค้าง (Force Quit)", "Force Quit a frozen app")),
+            MacShortcut("⌃ ↑", L("Mission Control (ดูทุกหน้าต่าง)", "Mission Control (all windows)")),
+            MacShortcut("⌃ ← →", L("สลับ Desktop (Space)", "Switch Desktop (Space)")),
+        ])
+    }
 
-    private static let system = ShortcutCategory(title: "ระบบ", icon: "gearshape.fill", color: .gray, shortcuts: [
-        MacShortcut("⌘ Space", "ค้นหาด้วย Spotlight"),
-        MacShortcut("⌃ ⌘ Q", "ล็อกหน้าจอ"),
-        MacShortcut("⇧ ⌘ Q", "ออกจากระบบ (Log Out)"),
-        MacShortcut("⌥ ⇧ 🔊", "ปรับเสียง / ความสว่างทีละนิด (¼ ขั้น)"),
-        MacShortcut("⌥ 🔊", "เปิดตั้งค่าเสียง", note: "⌥ + ปุ่มความสว่าง = เปิดตั้งค่าจอ"),
-        MacShortcut("⌥ คลิก", "กด ⌥ ค้างแล้วคลิกไอคอน Wi-Fi / เสียง บน menu bar", note: "ดูรายละเอียดเพิ่ม เช่น IP, ช่องสัญญาณ"),
-    ])
+    private static var finder: ShortcutCategory {
+        ShortcutCategory(title: L("Finder & ไฟล์", "Finder & Files"), icon: "folder.fill", color: .teal, shortcuts: [
+            MacShortcut("Space", L("ดูไฟล์ด่วน (Quick Look)", "Quick Look")),
+            MacShortcut("⏎", L("เปลี่ยนชื่อไฟล์", "Rename")),
+            MacShortcut("⌘ D", L("ทำสำเนาไฟล์ (Duplicate)", "Duplicate")),
+            MacShortcut("⌥ ⌘ V", L("ย้ายไฟล์ (Move)", "Move file"),
+                        note: L("กด ⌘C ที่ไฟล์ก่อน แล้ว ⌥⌘V ที่ปลายทาง", "Press ⌘C on the file, then ⌥⌘V at the destination")),
+            MacShortcut("⇧ ⌘ N", L("สร้างโฟลเดอร์ใหม่", "New folder")),
+            MacShortcut("⌘ I", L("ดูข้อมูลไฟล์ (Get Info)", "Get Info")),
+            MacShortcut("⌘ ⌫", L("ย้ายลงถังขยะ", "Move to Trash")),
+            MacShortcut("⇧ ⌘ ⌫", L("ล้างถังขยะ", "Empty Trash")),
+            MacShortcut("⇧ ⌘ G", L("ไปยังโฟลเดอร์ (พิมพ์ path)", "Go to folder (type a path)")),
+            MacShortcut("⇧ ⌘ .", L("แสดง / ซ่อนไฟล์ที่ซ่อนอยู่", "Show / hide hidden files")),
+            MacShortcut("⌘ ↑", L("ขึ้นไปโฟลเดอร์แม่", "Go to the enclosing folder")),
+        ])
+    }
+
+    private static var system: ShortcutCategory {
+        ShortcutCategory(title: L("ระบบ", "System"), icon: "gearshape.fill", color: .gray, shortcuts: [
+            MacShortcut("⌘ Space", L("ค้นหาด้วย Spotlight", "Spotlight search")),
+            MacShortcut("⌃ ⌘ Q", L("ล็อกหน้าจอ", "Lock screen")),
+            MacShortcut("⇧ ⌘ Q", L("ออกจากระบบ (Log Out)", "Log Out")),
+            MacShortcut("⌥ ⇧ 🔊", L("ปรับเสียง / ความสว่างทีละนิด (¼ ขั้น)", "Adjust volume / brightness in ¼ steps")),
+            MacShortcut("⌥ 🔊", L("เปิดตั้งค่าเสียง", "Open Sound settings"),
+                        note: L("⌥ + ปุ่มความสว่าง = เปิดตั้งค่าจอ", "⌥ + a brightness key = Display settings")),
+            MacShortcut(L("⌥ คลิก", "⌥ Click"), L("กด ⌥ ค้างแล้วคลิกไอคอน Wi-Fi / เสียง บน menu bar", "Hold ⌥ and click the Wi-Fi / Sound icon in the menu bar"),
+                        note: L("ดูรายละเอียดเพิ่ม เช่น IP, ช่องสัญญาณ", "Shows extra details such as IP address and channel")),
+        ])
+    }
 
     private static var machub: ShortcutCategory {
         ShortcutCategory(title: machubTitle, icon: "sparkles", color: .indigo, shortcuts: [
-            MacShortcut(hotKey: .clipboard, "เปิดประวัติ Clipboard"),
-            MacShortcut(hotKey: .colorPicker, "เลือกสีจากหน้าจอ"),
-            MacShortcut(hotKey: .shortcuts, "เปิดหน้าคีย์ลัดนี้"),
+            MacShortcut(hotKey: .clipboard, HotKeyAction.clipboard.title),
+            MacShortcut(hotKey: .colorPicker, HotKeyAction.colorPicker.title),
+            MacShortcut(hotKey: .shortcuts, L("เปิดหน้าคีย์ลัดนี้", "Open this cheat sheet")),
         ])
     }
 }
@@ -150,7 +173,7 @@ enum ShortcutCatalog {
 @MainActor
 final class ShortcutsWindowController {
     private let window = HostingWindow(
-        title: "คีย์ลัดของ Mac",
+        title: L("คีย์ลัดของ Mac", "Mac Shortcuts"),
         size: CGSize(width: 560, height: 640),
         style: [.titled, .closable, .miniaturizable, .resizable],
         content: { ShortcutsView() }
@@ -174,7 +197,7 @@ struct ShortcutsView: View {
             // ช่องค้นหา
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("ค้นหา เช่น copy, จับภาพ, emoji, ⌘", text: $query)
+                TextField(L("ค้นหา เช่น copy, จับภาพ, emoji, ⌘", "Search, e.g. copy, screenshot, emoji, ⌘"), text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .focused($isSearchFocused)

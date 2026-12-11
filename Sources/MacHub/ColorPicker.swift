@@ -163,7 +163,7 @@ final class ColorPickerController {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentView = NSHostingView(rootView: ColorPickerView(state: state) { [weak self] in
             self?.pick()
-        })
+        }.refreshesOnLanguageChange())
         return panel
     }
 }
@@ -192,7 +192,7 @@ struct ColorPickerView: View {
             }
 
             if !state.history.isEmpty {
-                Text("ประวัติ").font(.caption).foregroundStyle(.secondary)
+                Text(L("ประวัติ", "History")).font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     ForEach(state.history) { color in
                         RoundedRectangle(cornerRadius: 4)
@@ -212,7 +212,7 @@ struct ColorPickerView: View {
             Button {
                 onPickAgain()
             } label: {
-                Label("เลือกสีใหม่  (\(HotKey.colorPicker.display))", systemImage: "eyedropper")
+                Label(L("เลือกสีใหม่", "Pick again") + "  (\(HotKey.colorPicker.display))", systemImage: "eyedropper")
             }
         }
         .padding(16)

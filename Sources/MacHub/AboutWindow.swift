@@ -20,22 +20,31 @@ final class AboutWindowController {
 struct AboutView: View {
     // ---- แก้ข้อมูลส่วนตัวตรงนี้ ----
     private let name = "ozoneaik"
-    private let bio = "นักพัฒนาผู้สร้าง MacHub — ชอบทำเครื่องมือเล็กๆ ที่ทำให้ใช้ Mac สะดวกขึ้น"
-    private let links: [(icon: String, title: String, url: String)] = [
-        ("chevron.left.forwardslash.chevron.right", "GitHub", "https://github.com/ozoneaik"),
-        ("envelope.fill", "อีเมล", "mailto:aofphuwadech@gmail.com"),
-        ("person.2.fill", "Facebook", "https://facebook.com/"),
-    ]
+    private var bio: String {
+        L("นักพัฒนาผู้สร้าง MacHub — ชอบทำเครื่องมือเล็กๆ ที่ทำให้ใช้ Mac สะดวกขึ้น",
+          "The developer behind MacHub — loves building small tools that make the Mac nicer to use")
+    }
+    private var links: [(icon: String, title: String, url: String)] {
+        [
+            ("chevron.left.forwardslash.chevron.right", "GitHub", "https://github.com/ozoneaik"),
+            ("envelope.fill", L("อีเมล", "Email"), "mailto:aofphuwadech@gmail.com"),
+            ("person.2.fill", "Facebook", "https://facebook.com/"),
+        ]
+    }
     // --------------------------------
 
-    private let features = [
-        ("thermometer.medium", "ดูอุณหภูมิ CPU / GPU และ RAM"),
-        ("battery.75percent", "จำกัดการชาร์จแบต"),
-        ("doc.on.clipboard", "ประวัติ Clipboard (\(HotKey.clipboard.display))"),
-        ("eyedropper", "เลือกสีจากหน้าจอ (\(HotKey.colorPicker.display))"),
-        ("keyboard", "ล็อกคีย์บอร์ดเพื่อทำความสะอาด"),
-        ("command", "สรุปคีย์ลัดของ Mac (\(HotKey.shortcuts.display))"),
-    ]
+    /// คำนวณใหม่ทุกครั้ง → เปลี่ยนภาษา/คีย์ลัดแล้วเปลี่ยนตาม
+    private var features: [(String, String)] {
+        [
+            ("thermometer.medium", L("ดูอุณหภูมิ CPU / GPU และ RAM", "CPU / GPU temperature and RAM")),
+            ("battery.75percent", L("จำกัดการชาร์จแบต", "Battery charge limit")),
+            ("doc.on.clipboard", L("ประวัติ Clipboard", "Clipboard history") + " (\(HotKey.clipboard.display))"),
+            ("eyedropper", L("เลือกสีจากหน้าจอ", "Screen color picker") + " (\(HotKey.colorPicker.display))"),
+            ("keyboard", L("ล็อกคีย์บอร์ดเพื่อทำความสะอาด", "Keyboard lock for cleaning")),
+            ("sparkles", L("ล้างเครื่อง", "Clean my Mac")),
+            ("command", L("สรุปคีย์ลัดของ Mac", "Mac shortcuts cheat sheet") + " (\(HotKey.shortcuts.display))"),
+        ]
+    }
 
     private let gradient = LinearGradient.brand
 

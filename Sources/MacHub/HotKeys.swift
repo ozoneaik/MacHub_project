@@ -48,9 +48,9 @@ enum HotKeyAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .clipboard: "เปิดประวัติ Clipboard"
-        case .colorPicker: "เลือกสีจากหน้าจอ"
-        case .shortcuts: "ดูคีย์ลัดของ Mac"
+        case .clipboard: L("เปิดประวัติ Clipboard", "Open clipboard history")
+        case .colorPicker: L("เลือกสีจากหน้าจอ", "Pick a color from screen")
+        case .shortcuts: L("ดูคีย์ลัดของ Mac", "Show Mac shortcuts")
         }
     }
 

@@ -80,16 +80,20 @@ final class HostingWindow {
     private let makeWindow: () -> NSWindow
     private var window: NSWindow?
 
-    init<Content: View>(title: String, size: CGSize, style: NSWindow.StyleMask,
+    /// ชื่อหน้าต่าง (ถามใหม่ทุกครั้งที่เปิด → เปลี่ยนภาษาแล้วชื่อเปลี่ยนตาม)
+    private let title: () -> String
+
+    init<Content: View>(title: @escaping @autoclosure () -> String, size: CGSize, style: NSWindow.StyleMask,
                         configure: @escaping (NSWindow) -> Void = { _ in },
                         content: @escaping () -> Content) {
+        self.title = title
         makeWindow = {
             let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: style,
                                   backing: .buffered, defer: false)
-            window.title = title
+            window.title = title()
             window.isReleasedWhenClosed = false
             configure(window)
-            window.contentView = NSHostingView(rootView: content())
+            window.contentView = NSHostingView(rootView: content().refreshesOnLanguageChange())
             window.center()
             return window
         }
@@ -98,6 +102,7 @@ final class HostingWindow {
     func show() {
         let window = self.window ?? makeWindow()
         self.window = window
+        window.title = title()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }

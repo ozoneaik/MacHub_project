@@ -11,12 +11,12 @@ enum CleanCategory: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .appCaches: "แคชของระบบและแอป"
-        case .logs: "Log และรายงานแครช"
-        case .developer: "ไฟล์ของนักพัฒนา"
-        case .trash: "ถังขยะ"
-        case .oldDownloads: "Downloads เก่า"
-        case .largeOldFiles: "ไฟล์ใหญ่และเก่า"
+        case .appCaches: L("แคชของระบบและแอป", "System & app caches")
+        case .logs: L("Log และรายงานแครช", "Logs & crash reports")
+        case .developer: L("ไฟล์ของนักพัฒนา", "Developer files")
+        case .trash: L("ถังขยะ", "Trash")
+        case .oldDownloads: L("Downloads เก่า", "Old downloads")
+        case .largeOldFiles: L("ไฟล์ใหญ่และเก่า", "Large & old files")
         }
     }
 
@@ -26,21 +26,25 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         case .appCaches: "~/Library/Caches"
         case .logs: "~/Library/Logs, DiagnosticReports"
         case .developer: "Xcode DerivedData, .build, node_modules"
-        case .trash: "ไฟล์ที่ลบไปแล้วแต่ยังกินพื้นที่"
-        case .oldDownloads: "ไม่ได้เปิดเกิน \(DiskScanner.oldDownloadDays) วัน"
-        case .largeOldFiles: "ใหญ่กว่า 500 MB และไม่ได้เปิดเกิน 6 เดือน"
+        case .trash: L("ไฟล์ที่ลบไปแล้วแต่ยังกินพื้นที่", "Deleted files still taking up space")
+        case .oldDownloads: L("ไม่ได้เปิดเกิน \(DiskScanner.oldDownloadDays) วัน", "Not opened in \(DiskScanner.oldDownloadDays) days")
+        case .largeOldFiles: L("ใหญ่กว่า 500 MB และไม่ได้เปิดเกิน 6 เดือน", "Over 500 MB, not opened in 6 months")
         }
     }
 
     /// คำอธิบายหัวรายการ (หน้าผลการสแกน)
     var explanation: String {
         switch self {
-        case .appCaches: "ไฟล์ชั่วคราวที่แอปเก็บไว้ให้เปิดเร็วขึ้น ลบได้ แอปจะสร้างใหม่เองเมื่อต้องใช้"
-        case .logs: "บันทึกการทำงานและรายงานแครชเก่า ไม่จำเป็นต่อการใช้งาน"
-        case .developer: "ไฟล์ build ชั่วคราว Xcode, SwiftPM และ npm จะสร้างใหม่ตอน build ครั้งถัดไป"
-        case .trash: "ของที่ย้ายไปถังขยะแล้ว ล้างแล้วกู้คืนไม่ได้"
-        case .oldDownloads: "ไฟล์ที่ดาวน์โหลดมานานและไม่ได้เปิด ตรวจดูก่อนว่าไม่ต้องใช้แล้ว"
-        case .largeOldFiles: "ไฟล์ขนาดใหญ่ที่ไม่ได้เปิดนาน ตรวจดูก่อนว่าไม่ต้องใช้แล้ว"
+        case .appCaches: L("ไฟล์ชั่วคราวที่แอปเก็บไว้ให้เปิดเร็วขึ้น ลบได้ แอปจะสร้างใหม่เองเมื่อต้องใช้",
+                           "Temporary files apps keep to load faster. Safe to remove — apps rebuild them when needed.")
+        case .logs: L("บันทึกการทำงานและรายงานแครชเก่า ไม่จำเป็นต่อการใช้งาน", "Old activity logs and crash reports. Not needed to use your Mac.")
+        case .developer: L("ไฟล์ build ชั่วคราว Xcode, SwiftPM และ npm จะสร้างใหม่ตอน build ครั้งถัดไป",
+                           "Temporary build files. Xcode, SwiftPM and npm recreate them on the next build.")
+        case .trash: L("ของที่ย้ายไปถังขยะแล้ว ล้างแล้วกู้คืนไม่ได้", "Items already in the Trash. Emptying it can't be undone.")
+        case .oldDownloads: L("ไฟล์ที่ดาวน์โหลดมานานและไม่ได้เปิด ตรวจดูก่อนว่าไม่ต้องใช้แล้ว",
+                              "Downloads you haven't opened in a long time. Check you no longer need them.")
+        case .largeOldFiles: L("ไฟล์ขนาดใหญ่ที่ไม่ได้เปิดนาน ตรวจดูก่อนว่าไม่ต้องใช้แล้ว",
+                               "Big files you haven't opened in a long time. Check you no longer need them.")
         }
     }
 
@@ -126,7 +130,7 @@ extension Date {
     /// เช่น "ใช้ล่าสุด 2 เดือนที่แล้ว"
     var lastUsedText: String {
         let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "th_TH")
-        return "ใช้ล่าสุด " + formatter.localizedString(for: self, relativeTo: .now)
+        formatter.locale = AppLanguage.locale
+        return L("ใช้ล่าสุด ", "Last used ") + formatter.localizedString(for: self, relativeTo: .now)
     }
 }

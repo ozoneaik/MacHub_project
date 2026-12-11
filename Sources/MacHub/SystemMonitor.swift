@@ -85,7 +85,7 @@ final class SystemMonitor {
 
         /// จุดอื่นที่น่าสนใจ: แบต / SSD / Wi-Fi (เฉพาะที่มี)
         var otherTemperatures: [(label: String, sensor: TemperatureSensor)] {
-            let extras: [(String, SensorCategory)] = [("แบต", .battery), ("SSD", .ssd), ("Wi-Fi", .wifi)]
+            let extras: [(String, SensorCategory)] = [(L("แบต", "Battery"), .battery), ("SSD", .ssd), ("Wi-Fi", .wifi)]
             return extras.compactMap { label, category in hottest(where: { $0 == category }).map { (label, $0) } }
         }
 

@@ -48,7 +48,9 @@ struct SensorIntervals: Equatable {
 
     /// เช่น 5 → "ทุก 5 วินาที", 120 → "ทุก 2 นาที"
     static func label(_ seconds: Int) -> String {
-        seconds >= 60 && seconds % 60 == 0 ? "ทุก \(seconds / 60) นาที" : "ทุก \(seconds) วินาที"
+        seconds >= 60 && seconds % 60 == 0
+            ? L("ทุก \(seconds / 60) นาที", "Every \(seconds / 60) min")
+            : L("ทุก \(seconds) วินาที", "Every \(seconds) s")
     }
 
     private static func gcd(_ a: Int, _ b: Int) -> Int {

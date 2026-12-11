@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.appearance = NSAppearance(named: .aqua)  // ธีม iOS 6 → popover สว่างเสมอ แม้เครื่องเป็นโหมดมืด
         let hosting = NSHostingController(rootView: DashboardView(model: dashboard) { [unowned self] in
             perform($0)
-        })
+        }.refreshesOnLanguageChange())
         hosting.sizingOptions = .preferredContentSize  // popover สูงตามเนื้อหา
         popover.contentViewController = hosting
     }
@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             compact: settings.compactStatusBar
         ))
 
-        let toolTip = hottest.map { "จุดที่ร้อนที่สุด: \($0.name) \($0.value.celsiusText())" }
+        let toolTip = hottest.map { L("จุดที่ร้อนที่สุด", "Hottest") + ": \($0.name) \($0.value.celsiusText())" }
         if statusItem.button?.toolTip != toolTip { statusItem.button?.toolTip = toolTip }
     }
 
@@ -221,7 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startCleaningLock() {
         guard settings.isEnabled(.cleaningLock),
-              Permissions.requireAccessibility(granted: keyboard.isRunning, title: "ยังล็อกคีย์บอร์ดไม่ได้")
+              Permissions.requireAccessibility(granted: keyboard.isRunning, title: L("ยังล็อกคีย์บอร์ดไม่ได้", "Can't lock the keyboard yet"))
         else { return }
         cleaningLock.start()
     }

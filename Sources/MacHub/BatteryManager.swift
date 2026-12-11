@@ -76,7 +76,7 @@ final class BatteryManager: ObservableObject {
         guard newConfig != config else { return }
 
         guard isInstalled else {
-            errorMessage = "ต้องติดตั้งตัวช่วยก่อน"
+            errorMessage = L("ต้องติดตั้งตัวช่วยก่อน", "Install the helper first")
             return
         }
         guard let data = try? JSONEncoder.charge.encode(newConfig) else { return }
@@ -85,7 +85,7 @@ final class BatteryManager: ObservableObject {
             config = newConfig
             errorMessage = nil
         } else {
-            errorMessage = "บันทึกค่าไม่สำเร็จ: \(result.output)"
+            errorMessage = L("บันทึกค่าไม่สำเร็จ", "Couldn't save") + ": \(result.output)"
         }
     }
 
@@ -98,13 +98,13 @@ final class BatteryManager: ObservableObject {
                 .appendingPathComponent(ChargeHelperInfo.bundledName).path,
               FileManager.default.fileExists(atPath: source)
         else {
-            errorMessage = "ไม่พบตัวช่วยในแอป (ต้องติดตั้งด้วย build.sh install)"
+            errorMessage = L("ไม่พบตัวช่วยในแอป (ต้องติดตั้งด้วย build.sh install)", "Helper not found in the app (install with build.sh install)")
             return
         }
         // ชื่อผู้ใช้จะถูกเขียนลงกฎ sudo → รับเฉพาะตัวอักษรที่ปลอดภัย
         let user = NSUserName()
         guard !user.isEmpty, user.allSatisfy({ $0.isLetter || $0.isNumber || "._-".contains($0) }) else {
-            errorMessage = "ชื่อผู้ใช้มีตัวอักษรที่ใช้ไม่ได้"
+            errorMessage = L("ชื่อผู้ใช้มีตัวอักษรที่ใช้ไม่ได้", "Your user name has unsupported characters")
             return
         }
 
@@ -124,14 +124,14 @@ final class BatteryManager: ObservableObject {
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
         let appleScript = """
-        do shell script "\(escaped)" with prompt "MacHub ต้องติดตั้งตัวช่วยสำหรับจัดการการชาร์จแบต" with administrator privileges
+        do shell script "\(escaped)" with prompt "\(L("MacHub ต้องติดตั้งตัวช่วยสำหรับจัดการการชาร์จแบต", "MacHub needs to install a helper to manage battery charging"))" with administrator privileges
         """
 
         NSApp.activate(ignoringOtherApps: true)  // ให้หน้าต่างถามรหัสขึ้นมาข้างหน้า
         var error: NSDictionary?
         NSAppleScript(source: appleScript)?.executeAndReturnError(&error)
         if let error, (error[NSAppleScript.errorNumber] as? Int) != -128 {  // -128 = กดยกเลิก
-            errorMessage = "ติดตั้งไม่สำเร็จ: \(error[NSAppleScript.errorMessage] ?? "")"
+            errorMessage = L("ติดตั้งไม่สำเร็จ", "Install failed") + ": \(error[NSAppleScript.errorMessage] ?? "")"
         }
         checkInstallState()
         if isInstalled { migrateOldLimit() }
@@ -140,7 +140,7 @@ final class BatteryManager: ObservableObject {
 
     func uninstall() {
         let result = runHelperWithSudo(["uninstall"])
-        if !result.ok { errorMessage = "ถอนการติดตั้งไม่สำเร็จ: \(result.output)" }
+        if !result.ok { errorMessage = L("ถอนการติดตั้งไม่สำเร็จ", "Uninstall failed") + ": \(result.output)" }
         checkInstallState()
         config = .default
         refresh()
@@ -167,7 +167,7 @@ final class BatteryManager: ObservableObject {
         let result = run("/usr/bin/sudo", ["-n", ChargeHelperInfo.installedPath] + arguments)
         if result.output.contains("password") {
             installState = .needsUpdate
-            return (false, "กฎ sudo หายไป — กดติดตั้งตัวช่วยใหม่")
+            return (false, L("กฎ sudo หายไป — กดติดตั้งตัวช่วยใหม่", "The sudo rule is missing — reinstall the helper"))
         }
         return result
     }
@@ -200,9 +200,9 @@ final class BatteryManager: ObservableObject {
 
     /// เช่น "แบต 80% · หยุดชาร์จแล้ว (ถึง 80%) · 31.2°C"
     var statusLine: String {
-        guard isInstalled else { return "ยังไม่ได้ติดตั้งตัวช่วย" }
-        guard let status = freshStatus else { return "⚠️ ตัวช่วยไม่ตอบ" }
-        var text = "แบต \(status.percent)% · " + chargeState(status)
+        guard isInstalled else { return L("ยังไม่ได้ติดตั้งตัวช่วย", "Helper not installed") }
+        guard let status = freshStatus else { return L("⚠️ ตัวช่วยไม่ตอบ", "⚠️ Helper not responding") }
+        var text = L("แบต", "Battery") + " \(status.percent)% · " + chargeState(status)
         if let temperature = status.temperature {
             text += " · " + temperature.celsiusText()
         }
@@ -211,11 +211,11 @@ final class BatteryManager: ObservableObject {
 
     /// เช่น "หยุดชาร์จแล้ว (ถึง 80%)"
     func chargeState(_ status: ChargeStatus) -> String {
-        if !status.onAC { return "ใช้แบต (ไม่ได้เสียบสาย)" }
-        if status.discharging { return "กำลัง discharge (ใช้แบตทั้งที่เสียบสาย)" }
-        if status.heatHold { return "หยุดชาร์จ: แบตร้อน" }
-        if status.inhibited { return "หยุดชาร์จแล้ว (ถึง \(config.limit)%)" }
-        if status.isCharging { return config.isLimitOn ? "กำลังชาร์จถึง \(config.limit)%" : "กำลังชาร์จ" }
-        return "เสียบสาย · ไม่ได้ชาร์จ"
+        if !status.onAC { return L("ใช้แบต (ไม่ได้เสียบสาย)", "On battery (unplugged)") }
+        if status.discharging { return L("กำลัง discharge (ใช้แบตทั้งที่เสียบสาย)", "Discharging (on battery while plugged in)") }
+        if status.heatHold { return L("หยุดชาร์จ: แบตร้อน", "Paused: battery is hot") }
+        if status.inhibited { return L("หยุดชาร์จแล้ว (ถึง \(config.limit)%)", "Paused (reached \(config.limit)%)") }
+        if status.isCharging { return config.isLimitOn ? L("กำลังชาร์จถึง \(config.limit)%", "Charging to \(config.limit)%") : L("กำลังชาร์จ", "Charging") }
+        return L("เสียบสาย · ไม่ได้ชาร์จ", "Plugged in · not charging")
     }
 }

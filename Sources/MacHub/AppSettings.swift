@@ -14,6 +14,7 @@ final class AppSettings: ObservableObject {
         case colorPickerEnabled, colorHistory
         case cleaningLockEnabled, cleaningLockDuration
         case sensorIntervals
+        case appLanguage
         /// MacHub รุ่นเก่าเก็บ % จำกัดการชาร์จไว้ที่นี่ (ย้ายไปตัวช่วยแล้ว)
         case legacyChargeLimit = "chargeLimit"
     }
@@ -38,6 +39,9 @@ final class AppSettings: ObservableObject {
     @Published var cleaningLockEnabled: Bool { didSet { save(cleaningLockEnabled, .cleaningLockEnabled) } }
     @Published var cleaningLockDuration: Int { didSet { save(cleaningLockDuration, .cleaningLockDuration) } }
 
+    /// ภาษาของแอป (ตามระบบ / ไทย / English)
+    @Published var language: AppLanguage { didSet { save(language.rawValue, .appLanguage) } }
+
     /// คีย์ลัดที่ผู้ใช้ตั้งเอง [ฟีเจอร์: [keyCode, modifiers]] — ไม่มีในนี้ = ใช้ค่าเริ่มต้น
     @Published private(set) var customHotKeys: [String: [Int]] {
         didSet { UserDefaults.standard.set(customHotKeys, forKey: HotKeyAction.storageKey) }
@@ -59,6 +63,7 @@ final class AppSettings: ObservableObject {
         colorPickerEnabled = Self.load(.colorPickerEnabled, true)
         cleaningLockEnabled = Self.load(.cleaningLockEnabled, true)
         cleaningLockDuration = Self.load(.cleaningLockDuration, 120)
+        language = AppLanguage.selected
         customHotKeys = UserDefaults.standard.dictionary(forKey: HotKeyAction.storageKey) as? [String: [Int]] ?? [:]
         sensorIntervals = SensorIntervals(custom: Self.load(.sensorIntervals, [String: Int]()))
     }
@@ -92,8 +97,8 @@ final class AppSettings: ObservableObject {
         customHotKeys[action.rawValue] = nil
     }
 
-    /// เช่น 120 → "2 นาที"
+    /// เช่น 120 → "2 นาที" / "2 min"
     static func durationText(_ seconds: Int) -> String {
-        "\(seconds / 60) นาที"
+        L("\(seconds / 60) นาที", "\(seconds / 60) min")
     }
 }

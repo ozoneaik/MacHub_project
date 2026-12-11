@@ -61,7 +61,7 @@ final class CleaningLock {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.contentView = NSHostingView(rootView: CleaningLockView(state: state) { [weak self] in
             self?.stop()
-        })
+        }.refreshesOnLanguageChange())
         window.setFrame(screen.frame, display: true)
         return window
     }
@@ -94,18 +94,18 @@ struct CleaningLockView: View {
             VStack(spacing: 18) {
                 Image(systemName: "keyboard")
                     .font(.system(size: 64, weight: .light))
-                Text("กำลังทำความสะอาด")
+                Text(L("กำลังทำความสะอาด", "Cleaning mode"))
                     .font(.system(size: 32, weight: .semibold))
-                Text("คีย์บอร์ดถูกล็อกอยู่ เช็ดได้เลย")
+                Text(L("คีย์บอร์ดถูกล็อกอยู่ เช็ดได้เลย", "The keyboard is locked. Wipe away!"))
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.75))
-                Text("ปลดล็อกอัตโนมัติใน \(state.remainingText)")
+                Text(L("ปลดล็อกอัตโนมัติใน \(state.remainingText)", "Unlocks automatically in \(state.remainingText)"))
                     .font(.system(size: 15).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.6))
                     .padding(.top, 4)
 
                 Button(action: onDone) {
-                    Text("เสร็จแล้ว")
+                    Text(L("เสร็จแล้ว", "Done"))
                         .font(.title3.weight(.semibold))
                         .padding(.horizontal, 36)
                         .padding(.vertical, 10)

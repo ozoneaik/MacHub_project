@@ -11,7 +11,7 @@ final class CleanerWindowController {
     init() {
         let model = model
         window = HostingWindow(
-            title: "ล้างเครื่อง",
+            title: L("ล้างเครื่อง", "Clean My Mac"),
             size: CGSize(width: 780, height: 600),
             style: [.titled, .closable, .miniaturizable, .resizable],
             configure: { window in
@@ -61,7 +61,7 @@ struct CleanerStartView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ClassicNavBar(title: "ล้างเครื่อง")
+            ClassicNavBar(title: L("ล้างเครื่อง", "Clean My Mac"))
             HStack(alignment: .top, spacing: 16) {
                 sidePanel.frame(width: 290)
                 ScrollView { categoryList.padding(.bottom, 8) }
@@ -79,16 +79,16 @@ struct CleanerStartView: View {
             DiskSpaceSection(disk: model.disk)
             if !hasDiskAccess { DiskAccessBanner() }
             Spacer(minLength: 0)
-            Button { model.startScan() } label: { Label("เริ่มสแกน", systemImage: "magnifyingglass") }
+            Button { model.startScan() } label: { Label(L("เริ่มสแกน", "Start scan"), systemImage: "magnifyingglass") }
                 .buttonStyle(ClassicLargeButtonStyle())
                 .disabled(model.enabled.isEmpty)
-            ClassicFooter(text: "ยังไม่ลบอะไรจนกว่าคุณจะยืนยัน")
+            ClassicFooter(text: L("ยังไม่ลบอะไรจนกว่าคุณจะยืนยัน", "Nothing is deleted until you confirm"))
         }
         .frame(maxHeight: .infinity)
     }
 
     private var categoryList: some View {
-        ClassicSection(header: "สิ่งที่จะสแกน") {
+        ClassicSection(header: L("สิ่งที่จะสแกน", "What to scan")) {
             ForEach(Array(CleanCategory.allCases.enumerated()), id: \.element) { index, category in
                 if index > 0 { ClassicDivider() }
                 Toggle(isOn: model.binding(for: category)) { CategoryLabel(category: category) }
@@ -120,15 +120,15 @@ private struct DiskSpaceSection: View {
     let disk: DiskSpace
 
     var body: some View {
-        ClassicSection(header: "พื้นที่ดิสก์") {
+        ClassicSection(header: L("พื้นที่ดิสก์", "Disk space")) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(disk.name)
                     Spacer()
-                    Text("ว่าง \(disk.available.byteText)").classicValue()
+                    Text(L("ว่าง", "Free") + " \(disk.available.byteText)").classicValue()
                 }
                 ClassicMeter(fraction: disk.usedFraction, tint: disk.usedFraction > 0.9 ? .red : .orange)
-                Text("ใช้ไป \(disk.used.byteText) จาก \(disk.total.byteText)")
+                Text(L("ใช้ไป \(disk.used.byteText) จาก \(disk.total.byteText)", "\(disk.used.byteText) of \(disk.total.byteText) used"))
                     .font(Classic.font(12))
                     .foregroundStyle(.secondary)
             }
@@ -144,9 +144,9 @@ private struct DiskAccessBanner: View {
         let shape = RoundedRectangle(cornerRadius: 9)
         Button { Permissions.openFullDiskAccessSettings() } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Label("ยังไม่ได้สิทธิ์ Full Disk Access", systemImage: "exclamationmark.triangle.fill")
+                Label(L("ยังไม่ได้สิทธิ์ Full Disk Access", "No Full Disk Access yet"), systemImage: "exclamationmark.triangle.fill")
                     .font(Classic.font(12, bold: true))
-                Text("สแกนแคช log และถังขยะได้ไม่ครบ — กดเพื่อเปิด System Settings")
+                Text(L("สแกนแคช log และถังขยะได้ไม่ครบ — กดเพื่อเปิด System Settings", "Caches, logs and Trash can't be fully scanned — click to open System Settings"))
                     .font(Classic.font(11))
             }
             .foregroundStyle(Color(hex: 0x6B4A00))
@@ -166,7 +166,7 @@ struct CleanerScanningView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ClassicNavBar(title: "กำลังสแกน…")
+            ClassicNavBar(title: L("กำลังสแกน…", "Scanning…"))
             VStack(spacing: 16) {
                 foundTotal
                 ClassicMeter(fraction: model.scanProgress)
@@ -178,10 +178,10 @@ struct CleanerScanningView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Button("ยกเลิก") { model.cancelScan() }
+                Button(L("ยกเลิก", "Cancel")) { model.cancelScan() }
                     .buttonStyle(ClassicLargeButtonStyle(prominent: false))
                     .frame(width: 200)
-                ClassicFooter(text: "ปิดหน้าต่างนี้ได้ — สแกนต่อเบื้องหลัง")
+                ClassicFooter(text: L("ปิดหน้าต่างนี้ได้ — สแกนต่อเบื้องหลัง", "You can close this window — scanning continues in the background"))
             }
             .padding(.horizontal, 110)
             .padding(.vertical, 18)
@@ -190,7 +190,7 @@ struct CleanerScanningView: View {
 
     private var foundTotal: some View {
         VStack(spacing: 2) {
-            Text("เจอไฟล์ที่น่าจะลบได้แล้ว")
+            Text(L("เจอไฟล์ที่น่าจะลบได้แล้ว", "Removable files found so far"))
                 .font(Classic.font(13, bold: true))
                 .foregroundStyle(Classic.headerText)
             Text(model.allItems.totalBytes.byteText)
@@ -231,8 +231,8 @@ private struct ScanStatusRow: View {
     private var trailingText: String {
         switch status {
         case .finished: bytes.byteText
-        case .scanning: "กำลังสแกน…"
-        case .waiting: "รอคิว"
+        case .scanning: L("กำลังสแกน…", "Scanning…")
+        case .waiting: L("รอคิว", "Waiting")
         }
     }
 }
