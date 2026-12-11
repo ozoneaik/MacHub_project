@@ -32,6 +32,15 @@ struct TemperatureSensor {
     let value: Double        // องศาเซลเซียส
 }
 
+/// sensor ที่เครื่องนี้มี (ไม่มีค่า) — ใช้ในหน้าตั้งค่ารอบการอ่าน
+struct SensorDescriptor: Identifiable {
+    let key: String
+    let name: String
+    let category: SensorCategory
+
+    var id: String { key }
+}
+
 // MARK: - SystemMonitor
 
 /// อ่านค่า RAM และอุณหภูมิทุกจุดของเครื่อง
@@ -86,14 +95,28 @@ final class SystemMonitor {
 
     private let temperatureReader = TemperatureReader()
     private let bytesPerGB = 1_073_741_824.0
+    /// RAM ที่อ่านล่าสุด (ยังไม่ถึงรอบ → ใช้ค่านี้)
+    private var lastRAM: (usedGB: Double, readAt: Date)?
 
-    /// อ่านค่าทั้งหมด ณ ตอนนี้
-    func read() -> Snapshot {
+    /// รายชื่อ sensor ทั้งหมดของเครื่องนี้
+    var sensorCatalog: [SensorDescriptor] { temperatureReader.catalog }
+
+    /// อ่านเฉพาะค่าที่ถึงรอบแล้ว ตัวที่ยังไม่ถึงรอบใช้ค่าล่าสุดเดิม
+    func read(intervals: SensorIntervals, now: Date = .now) -> Snapshot {
         Snapshot(
-            sensors: temperatureReader.readAll(),
-            ramUsedGB: readUsedRAMGB(),
+            sensors: temperatureReader.read(intervals: intervals, now: now),
+            ramUsedGB: ramUsedGB(intervals: intervals, now: now),
             ramTotalGB: Double(ProcessInfo.processInfo.physicalMemory) / bytesPerGB
         )
+    }
+
+    private func ramUsedGB(intervals: SensorIntervals, now: Date) -> Double {
+        if let lastRAM, !intervals.isDue(SensorIntervals.ramKey, lastRead: lastRAM.readAt, now: now) {
+            return lastRAM.usedGB
+        }
+        let value = readUsedRAMGB()
+        lastRAM = (value, now)
+        return value
     }
 
     /// คำนวณ RAM ที่ใช้ ให้ตรงกับ "Memory Used" ใน Activity Monitor
@@ -129,6 +152,15 @@ final class TemperatureReader {
     private let smc = SMC()
     private var smcSensors: [SMCSensor] = []
     private let hidReader = HIDTemperatureReader()
+    /// ค่าล่าสุดของแต่ละ sensor + เวลาที่อ่าน (key = ชื่อ key ใน SMC)
+    private var cache: [String: CachedReading] = [:]
+    /// HID อ่านทีเดียวทุกตัว → เก็บเป็นชุด
+    private var hidCache: (sensors: [TemperatureSensor], readAt: Date)?
+
+    private struct CachedReading {
+        let sensor: TemperatureSensor
+        let readAt: Date
+    }
 
     /// sensor ใน SMC ที่ค้นพบตอนเริ่มแอป
     private struct SMCSensor {
@@ -143,14 +175,40 @@ final class TemperatureReader {
         discoverSMCSensors()
     }
 
-    func readAll() -> [TemperatureSensor] {
-        if let smc, !smcSensors.isEmpty {
-            return smcSensors.compactMap { sensor in
-                guard let value = smc.readValue(sensor.code, info: sensor.info), isValid(value) else { return nil }
-                return TemperatureSensor(key: sensor.key, name: sensor.name, category: sensor.category, value: value)
-            }
+    /// รายชื่อ sensor (SMC = รู้ตั้งแต่เปิดแอป / HID = จากการอ่านครั้งล่าสุด)
+    var catalog: [SensorDescriptor] {
+        if !smcSensors.isEmpty {
+            return smcSensors.map { SensorDescriptor(key: $0.key, name: $0.name, category: $0.category) }
         }
-        return hidReader.readAll()
+        return (hidCache?.sensors ?? []).map { SensorDescriptor(key: $0.key, name: $0.name, category: $0.category) }
+    }
+
+    /// อ่านเฉพาะ sensor ที่ถึงรอบ ตัวอื่นคืนค่าเดิมจาก cache
+    func read(intervals: SensorIntervals, now: Date) -> [TemperatureSensor] {
+        guard let smc, !smcSensors.isEmpty else { return readHID(intervals: intervals, now: now) }
+        return smcSensors.compactMap { sensor in
+            if let cached = cache[sensor.key], !intervals.isDue(sensor.key, lastRead: cached.readAt, now: now) {
+                return cached.sensor
+            }
+            guard let value = smc.readValue(sensor.code, info: sensor.info), isValid(value) else {
+                cache[sensor.key] = nil  // อ่านไม่ได้รอบนี้ → ซ่อนไว้ก่อน รอบหน้าลองใหม่
+                return nil
+            }
+            let reading = TemperatureSensor(key: sensor.key, name: sensor.name, category: sensor.category, value: value)
+            cache[sensor.key] = CachedReading(sensor: reading, readAt: now)
+            return reading
+        }
+    }
+
+    /// HID อ่านแยกตัวไม่ได้ → อ่านทั้งชุดตามรอบที่ถี่ที่สุดในชุด
+    private func readHID(intervals: SensorIntervals, now: Date) -> [TemperatureSensor] {
+        if let hidCache {
+            let fastest = hidCache.sensors.map { intervals.seconds(for: $0.key) }.min() ?? SensorIntervals.defaultSeconds
+            if !SensorIntervals.isDue(every: fastest, lastRead: hidCache.readAt, now: now) { return hidCache.sensors }
+        }
+        let sensors = hidReader.readAll()
+        hidCache = (sensors, now)
+        return sensors
     }
 
     /// ไล่ดู key ทั้งหมดใน SMC (ราว 1–2 พันตัว) ทำครั้งเดียวตอนเปิดแอป

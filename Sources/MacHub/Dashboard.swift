@@ -27,10 +27,11 @@ final class DashboardModel: ObservableObject {
         self.keyboard = keyboard
     }
 
-    func update(_ snapshot: SystemMonitor.Snapshot) {
+    /// addToHistory = false → อัปเดตตัวเลขอย่างเดียว ไม่เพิ่มจุดในกราฟ (กราฟยังเป็นจุดละ 2 วินาทีเท่าเดิม)
+    func update(_ snapshot: SystemMonitor.Snapshot, addToHistory: Bool = true) {
         if isVisible { objectWillChange.send() }
         self.snapshot = snapshot
-        guard let value = snapshot.hottest?.value else { return }
+        guard addToHistory, let value = snapshot.hottest?.value else { return }
         history.append(value)
         if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
     }

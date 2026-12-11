@@ -24,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyboard: keyboard,
         pickColor: { [unowned self] in pickColor() },
         startCleaningLock: { [unowned self] in startCleaningLock() },
-        showAbout: { [unowned self] in about.show() }
+        showAbout: { [unowned self] in about.show() },
+        sensors: { [unowned self] in monitor.sensorCatalog }
     ))
 
     // status bar + dashboard
@@ -37,6 +38,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var barContent: StatusBarRenderer.Content?
 
     private var permissionTimer: Timer?
+    /// timer อ่านเซ็นเซอร์ + รอบปัจจุบัน (วินาที) — ตั้งใหม่เมื่อผู้ใช้เปลี่ยนรอบการอ่าน
+    private var statsTimer: Timer?
+    private var statsTimerSeconds = 0
+    /// แบต + กราฟย้อนหลัง อัปเดตทุก 2 วินาทีเท่าเดิม ไม่ว่า timer จะเดินถี่แค่ไหน
+    private var lastSlowRefresh: Date?
     private var settingsObserver: AnyCancellable?
 
     // MARK: - วงจรชีวิตแอป
@@ -69,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // dashboard อ่านค่าตั้งเอง (SwiftUI) → ตรงนี้วาด status bar ใหม่พอ
         renderStatusButton()
+        scheduleStatsTimer()
     }
 
     // MARK: - Status bar + dashboard
@@ -121,15 +128,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startStatsTimer() {
         refreshStats()
-        Timer.repeatingOnMain(every: AppConstants.refreshInterval) { [weak self] in self?.refreshStats() }
+        scheduleStatsTimer()
     }
 
-    /// ทุก 2 วินาที: อ่านค่าใหม่ → status bar + dashboard (อัปเดตสดแม้ popover เปิดอยู่)
+    /// timer เดินทุก ห.ร.ม. ของรอบที่ตั้งไว้ (รอบไม่เปลี่ยน = ไม่ต้องตั้งใหม่)
+    private func scheduleStatsTimer() {
+        let keys = monitor.sensorCatalog.map(\.key) + [SensorIntervals.ramKey]
+        let seconds = settings.sensorIntervals.timerSeconds(for: keys)
+        guard seconds != statsTimerSeconds else { return }
+        statsTimerSeconds = seconds
+        statsTimer?.invalidate()
+        statsTimer = Timer.repeatingOnMain(every: TimeInterval(seconds)) { [weak self] in self?.refreshStats() }
+    }
+
+    /// ทุกรอบ timer: อ่านเฉพาะเซ็นเซอร์ที่ถึงรอบ → status bar + dashboard (อัปเดตสดแม้ popover เปิดอยู่)
     private func refreshStats() {
-        let snapshot = monitor.read()
+        let now = Date.now
+        let snapshot = monitor.read(intervals: settings.sensorIntervals, now: now)
         self.snapshot = snapshot
-        dashboard.update(snapshot)
-        battery.refresh()
+        let isSlowTick = SensorIntervals.isDue(every: SensorIntervals.defaultSeconds, lastRead: lastSlowRefresh, now: now)
+        if isSlowTick {
+            lastSlowRefresh = now
+            battery.refresh()
+        }
+        dashboard.update(snapshot, addToHistory: isSlowTick)
         renderStatusButton()
     }
 

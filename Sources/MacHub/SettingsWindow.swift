@@ -52,6 +52,8 @@ struct SettingsContext {
     let pickColor: @MainActor () -> Void
     let startCleaningLock: @MainActor () -> Void
     let showAbout: @MainActor () -> Void
+    /// รายชื่อเซ็นเซอร์ของเครื่องนี้ (หน้าตั้งรอบการอ่าน)
+    let sensors: @MainActor () -> [SensorDescriptor]
 }
 
 @MainActor
@@ -109,7 +111,7 @@ struct SettingsView: View {
     private var detail: some View {
         switch navigation.selection ?? .general {
         case .general: GeneralSettingsView(context: context)
-        case .temperature: TemperatureSettingsView()
+        case .temperature: TemperatureSettingsView(sensors: context.sensors())
         case .battery: BatterySettingsView(manager: context.battery)
         case .clipboard: ClipboardSettingsView(clipboard: context.clipboard)
         case .colorPicker: ColorPickerSettingsView(context: context, colors: context.colorPicker.state)
@@ -265,6 +267,7 @@ private struct PermissionSection: View {
 // MARK: - อุณหภูมิ & RAM
 
 private struct TemperatureSettingsView: View {
+    let sensors: [SensorDescriptor]
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
@@ -276,6 +279,7 @@ private struct TemperatureSettingsView: View {
                 ClassicDivider()
                 Toggle("โหมดกะทัดรัด (ซ่อนไอคอน เหลือแค่ตัวเลข)", isOn: $settings.compactStatusBar).classicRow()
             }
+            SensorIntervalSettings(sensors: sensors)
         }
     }
 

@@ -13,6 +13,7 @@ final class AppSettings: ObservableObject {
         case clipboardEnabled, clipboardMaxItems
         case colorPickerEnabled, colorHistory
         case cleaningLockEnabled, cleaningLockDuration
+        case sensorIntervals
         /// MacHub รุ่นเก่าเก็บ % จำกัดการชาร์จไว้ที่นี่ (ย้ายไปตัวช่วยแล้ว)
         case legacyChargeLimit = "chargeLimit"
     }
@@ -37,6 +38,9 @@ final class AppSettings: ObservableObject {
     @Published var cleaningLockEnabled: Bool { didSet { save(cleaningLockEnabled, .cleaningLockEnabled) } }
     @Published var cleaningLockDuration: Int { didSet { save(cleaningLockDuration, .cleaningLockDuration) } }
 
+    // รอบการอ่านค่าของแต่ละเซ็นเซอร์
+    @Published var sensorIntervals: SensorIntervals { didSet { save(sensorIntervals.custom, .sensorIntervals) } }
+
     static let clipboardMaxItemsChoices = [20, 50, 100, 200]
     static let cleaningLockDurationChoices = [60, 120, 180, 300]
 
@@ -50,6 +54,7 @@ final class AppSettings: ObservableObject {
         colorPickerEnabled = Self.load(.colorPickerEnabled, true)
         cleaningLockEnabled = Self.load(.cleaningLockEnabled, true)
         cleaningLockDuration = Self.load(.cleaningLockDuration, 120)
+        sensorIntervals = SensorIntervals(custom: Self.load(.sensorIntervals, [String: Int]()))
     }
 
     private static func load<T>(_ key: Key, _ fallback: T) -> T {
