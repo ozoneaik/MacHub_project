@@ -145,7 +145,8 @@ private struct ItemRow: View {
         HStack(spacing: 10) {
             ClassicCheckbox(state: isSelected ? .on : .off, action: toggle)
             nameAndPath
-            Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)  // ชื่อยาว → ตัดเป็น … ไม่ดันคอลัมน์อื่นออกนอกจอ
+                .layoutPriority(-1)
             Text(item.lastUsed?.lastUsedText ?? "")
                 .font(Classic.font(11.5))
                 .foregroundStyle(.secondary)

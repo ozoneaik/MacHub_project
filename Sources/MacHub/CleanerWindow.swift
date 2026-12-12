@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+/// ขนาดหน้าต่าง "ล้างเครื่อง" (ใช้ทั้งตอนสร้างหน้าต่างและเป็นขนาดขั้นต่ำของเนื้อหา)
+private enum CleanerWindowSize {
+    static let initial = CGSize(width: 780, height: 600)
+    static let minimum = CGSize(width: 720, height: 520)
+}
+
 /// หน้าต่าง "ล้างเครื่อง" — สแกนหาไฟล์ที่ลบได้ แล้วให้ผู้ใช้เลือกเองว่าจะลบอะไร
 /// ปิดหน้าต่างระหว่างสแกน → สแกนต่อเบื้องหลัง เปิดใหม่เห็นความคืบหน้าเดิม
 @MainActor
@@ -12,10 +18,10 @@ final class CleanerWindowController {
         let model = model
         window = HostingWindow(
             title: L("ล้างเครื่อง", "Clean My Mac"),
-            size: CGSize(width: 780, height: 600),
+            size: CleanerWindowSize.initial,
             style: [.titled, .closable, .miniaturizable, .resizable],
             configure: { window in
-                window.minSize = CGSize(width: 720, height: 520)
+                window.minSize = CleanerWindowSize.minimum
                 window.appearance = NSAppearance(named: .aqua)  // ธีม iOS 6 → แถบหัวหน้าต่างสว่างเสมอ
             },
             content: { CleanerView(model: model) }
@@ -34,7 +40,11 @@ struct CleanerView: View {
 
     var body: some View {
         page
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // ล็อกขนาดขั้นต่ำเป็นค่าคงที่: ไม่งั้น SwiftUI จะคำนวณขั้นต่ำจากเนื้อหา
+            // → ผลสแกนหลายร้อยรายการทำให้หน้าต่างถูกบังคับสูงเกินจอ ปุ่มด้านล่างตกขอบ
+            // เนื้อหาที่ยาวกว่านี้ไปเลื่อนดูใน ScrollView แทน
+            .frame(minWidth: CleanerWindowSize.minimum.width, maxWidth: .infinity,
+                   minHeight: CleanerWindowSize.minimum.height, maxHeight: .infinity)
             .background(PinstripeBackground())
             .overlay { if model.isConfirming { CleanerConfirmView(model: model) } }
             .toggleStyle(ClassicSwitchStyle())

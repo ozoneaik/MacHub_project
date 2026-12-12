@@ -93,7 +93,12 @@ final class HostingWindow {
             window.title = title()
             window.isReleasedWhenClosed = false
             configure(window)
-            window.contentView = NSHostingView(rootView: content().refreshesOnLanguageChange())
+            let hostingView = NSHostingView(rootView: content().refreshesOnLanguageChange())
+            // ให้ SwiftUI กำหนดแค่ "ขนาดเล็กสุด" ของหน้าต่าง ส่วนขนาดจริงใช้ size ด้านบน / ผู้ใช้ลากเอง
+            // (ค่าเริ่มต้นจะยืดหน้าต่างตามขนาดที่เนื้อหาอยากได้ → รายการยาวๆ เช่นผลสแกนหลายพันไฟล์
+            //  ทำให้หน้าต่างสูงเกินจอ แถบปุ่มด้านล่างตกขอบหายไป)
+            hostingView.sizingOptions = [.minSize]
+            window.contentView = hostingView
             window.center()
             return window
         }
@@ -103,7 +108,19 @@ final class HostingWindow {
         let window = self.window ?? makeWindow()
         self.window = window
         window.title = title()
+        fitToScreen(window)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    /// ใหญ่เกินจอ (จอเล็ก / เคยถูกขยายค้างไว้) → ย่อและเลื่อนให้อยู่ในพื้นที่ที่ไม่โดน menu bar กับ Dock บัง
+    private func fitToScreen(_ window: NSWindow) {
+        guard let visible = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        var frame = window.frame
+        frame.size.width = min(frame.width, visible.width)
+        frame.size.height = min(frame.height, visible.height)
+        frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
+        if frame != window.frame { window.setFrame(frame, display: true) }
     }
 }
