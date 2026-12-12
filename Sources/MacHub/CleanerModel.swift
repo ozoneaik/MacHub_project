@@ -8,8 +8,6 @@ final class CleanerModel: ObservableObject {
     enum ScanStatus { case waiting, scanning, finished }
 
     @Published var phase: Phase = .start
-    /// หมวดที่เปิดสวิตช์ไว้ในหน้าเริ่มสแกน
-    @Published var enabled = Set(CleanCategory.allCases)
     /// หมวดที่กำลังดูรายละเอียดในหน้าผลการสแกน
     @Published var focused: CleanCategory = .appCaches
     /// รายการที่ติ๊กไว้ (เก็บเป็น URL)
@@ -28,12 +26,14 @@ final class CleanerModel: ObservableObject {
     // MARK: - สแกน
 
     func startScan() {
-        scanOrder = CleanCategory.allCases.filter(enabled.contains)
+        let settings = AppSettings.shared
+        scanOrder = CleanCategory.allCases.filter(settings.cleanerCategories.contains)
         statuses = Dictionary(uniqueKeysWithValues: scanOrder.map { ($0, ScanStatus.waiting) })
         results = [:]
         selected = []
         phase = .scanning
-        scanTask = Task { await runScan() }
+        let criteria = settings.cleanerCriteria  // อ่านครั้งเดียวตอนเริ่ม แก้ค่าตั้งระหว่างสแกนไม่กระทบ
+        scanTask = Task { await runScan(criteria) }
     }
 
     func cancelScan() {
@@ -56,22 +56,24 @@ final class CleanerModel: ObservableObject {
     }
 
     /// สแกนทีละหมวด หมวดไหนเสร็จก็แสดงผลทันที
-    private func runScan() async {
+    private func runScan(_ criteria: CleanerCriteria) async {
         for category in scanOrder {
             statuses[category] = .scanning
             // nil = ถูกยกเลิก / เช็กซ้ำเผื่อกดยกเลิกตอนหมวดนี้เพิ่งเสร็จพอดี
-            guard let found = await Self.scanInBackground(category), !Task.isCancelled else { return }
+            guard let found = await Self.scanInBackground(category, criteria), !Task.isCancelled else { return }
             results[category] = found.sorted { $0.bytes > $1.bytes }
             selected.formUnion(found.filter(\.isSuggested).map(\.url))
             statuses[category] = .finished
         }
         focused = foundCategories.first ?? focused
+        AppSettings.shared.recordCleanerScan(foundBytes: allItems.totalBytes)
         phase = .results
     }
 
     /// งานหนักไปทำบน background thread — Task ที่เรียกถูกยกเลิก งานข้างในหยุดตาม
-    private nonisolated static func scanInBackground(_ category: CleanCategory) async -> [CleanItem]? {
-        let work = Task.detached(priority: .utility) { try DiskScanner().scan(category) }
+    private nonisolated static func scanInBackground(_ category: CleanCategory,
+                                                     _ criteria: CleanerCriteria) async -> [CleanItem]? {
+        let work = Task.detached(priority: .utility) { try DiskScanner(criteria: criteria).scan(category) }
         return await withTaskCancellationHandler {
             try? await work.value
         } onCancel: {
@@ -117,16 +119,6 @@ final class CleanerModel: ObservableObject {
 
     func selectSuggested() {
         selected = Set(allItems.filter(\.isSuggested).map(\.url))
-    }
-
-    /// สวิตช์เปิด/ปิดหมวดในหน้าเริ่มสแกน
-    func binding(for category: CleanCategory) -> Binding<Bool> {
-        Binding(
-            get: { self.enabled.contains(category) },
-            set: { isOn in
-                if isOn { self.enabled.insert(category) } else { self.enabled.remove(category) }
-            }
-        )
     }
 
     // MARK: - ลบ

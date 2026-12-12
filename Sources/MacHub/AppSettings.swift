@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// ค่าตั้งของแอปทั้งหมด (เก็บใน UserDefaults) — แก้ได้จากหน้า "ตั้งค่า" เท่านั้น
 @MainActor
@@ -15,6 +16,7 @@ final class AppSettings: ObservableObject {
         case cleaningLockEnabled, cleaningLockDuration
         case sensorIntervals
         case appLanguage
+        case cleanerCategories, lastCleanerScanDate, lastCleanerFoundBytes
         /// MacHub รุ่นเก่าเก็บ % จำกัดการชาร์จไว้ที่นี่ (ย้ายไปตัวช่วยแล้ว)
         case legacyChargeLimit = "chargeLimit"
     }
@@ -47,6 +49,19 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(customHotKeys, forKey: HotKeyAction.storageKey) }
     }
 
+    // ล้างเครื่อง
+    /// หมวดที่เปิดสวิตช์ไว้ (หน้าเริ่มสแกนกับหน้าตั้งค่าใช้ค่าเดียวกัน)
+    @Published var cleanerCategories: Set<CleanCategory> {
+        didSet { save(cleanerCategories.map(\.rawValue), .cleanerCategories) }
+    }
+    /// เกณฑ์อายุ/ขนาดไฟล์ของแต่ละหมวด
+    @Published var cleanerCriteria: CleanerCriteria { didSet { cleanerCriteria.save() } }
+    /// ผลสแกนล่าสุด (nil = ยังไม่เคยสแกน)
+    @Published private(set) var lastCleanerScan: Date? {
+        didSet { save(lastCleanerScan?.timeIntervalSince1970 ?? 0, .lastCleanerScanDate) }
+    }
+    @Published private(set) var lastCleanerFoundBytes: Int64 { didSet { save(lastCleanerFoundBytes, .lastCleanerFoundBytes) } }
+
     // รอบการอ่านค่าของแต่ละเซ็นเซอร์
     @Published var sensorIntervals: SensorIntervals { didSet { save(sensorIntervals.custom, .sensorIntervals) } }
 
@@ -65,6 +80,12 @@ final class AppSettings: ObservableObject {
         cleaningLockDuration = Self.load(.cleaningLockDuration, 120)
         language = AppLanguage.selected
         customHotKeys = UserDefaults.standard.dictionary(forKey: HotKeyAction.storageKey) as? [String: [Int]] ?? [:]
+        let savedCategories = Self.load(.cleanerCategories, CleanCategory.allCases.map(\.rawValue))
+        cleanerCategories = Set(savedCategories.compactMap(CleanCategory.init(rawValue:)))
+        cleanerCriteria = .current
+        let lastScan = Self.load(.lastCleanerScanDate, 0.0)
+        lastCleanerScan = lastScan > 0 ? Date(timeIntervalSince1970: lastScan) : nil
+        lastCleanerFoundBytes = Self.load(.lastCleanerFoundBytes, Int64(0))
         sensorIntervals = SensorIntervals(custom: Self.load(.sensorIntervals, [String: Int]()))
     }
 
@@ -82,19 +103,43 @@ final class AppSettings: ObservableObject {
         case .clipboard: clipboardEnabled
         case .colorPicker: colorPickerEnabled
         case .cleaningLock: cleaningLockEnabled
-        case .general, .temperature, .battery: true
+        case .general, .hotkeys, .temperature, .battery, .cleaner, .macShortcuts: true
         }
     }
 
-    /// ตั้งคีย์ลัดใหม่ (ตั้งเท่าค่าเริ่มต้น = ลบออก ไม่ต้องเก็บ)
-    func setHotKey(_ key: HotKey, for action: HotKeyAction) {
-        customHotKeys[action.rawValue] = key == action.defaultKey
-            ? nil
-            : [Int(key.keyCode), Int(key.modifiers.rawValue)]
+    /// ตั้งคีย์ลัด: เท่าค่าเริ่มต้น = ลบออกไม่ต้องเก็บ / nil = ไม่มีคีย์ (เก็บเป็น [])
+    func setHotKey(_ key: HotKey?, for action: HotKeyAction) {
+        if key == action.defaultKey {
+            customHotKeys[action.rawValue] = nil
+        } else if let key {
+            customHotKeys[action.rawValue] = [Int(key.keyCode), Int(key.modifiers.rawValue)]
+        } else {
+            customHotKeys[action.rawValue] = []
+        }
     }
 
     func resetHotKey(for action: HotKeyAction) {
         customHotKeys[action.rawValue] = nil
+    }
+
+    func resetAllHotKeys() {
+        customHotKeys = [:]
+    }
+
+    /// สวิตช์เปิด/ปิดหมวดของล้างเครื่อง
+    func binding(for category: CleanCategory) -> Binding<Bool> {
+        Binding(
+            get: { self.cleanerCategories.contains(category) },
+            set: { isOn in
+                if isOn { self.cleanerCategories.insert(category) } else { self.cleanerCategories.remove(category) }
+            }
+        )
+    }
+
+    /// สแกนเสร็จ → จำไว้แสดงในหน้าตั้งค่า
+    func recordCleanerScan(foundBytes: Int64) {
+        lastCleanerScan = .now
+        lastCleanerFoundBytes = foundBytes
     }
 
     /// เช่น 120 → "2 นาที" / "2 min"

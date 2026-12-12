@@ -30,18 +30,13 @@ struct HotKey: Equatable {
         !modifiers.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty
             || KeyNames.isFunctionKey(keyCode)
     }
-
-    // คีย์ลัดปัจจุบันของแต่ละฟีเจอร์ (ผู้ใช้เปลี่ยนได้ในหน้าตั้งค่า › ทั่วไป)
-    static var clipboard: HotKey { HotKeyAction.clipboard.current }
-    static var colorPicker: HotKey { HotKeyAction.colorPicker.current }
-    static var shortcuts: HotKey { HotKeyAction.shortcuts.current }
 }
 
 /// ฟีเจอร์ของ MacHub ที่มีคีย์ลัด
 enum HotKeyAction: String, CaseIterable, Identifiable {
-    case clipboard, colorPicker, shortcuts
+    case clipboard, colorPicker, cleaner, cleaningLock, shortcuts
 
-    /// ชื่อ key ใน UserDefaults: [ชื่อฟีเจอร์: [keyCode, modifiers]]
+    /// ชื่อ key ใน UserDefaults: [ชื่อฟีเจอร์: [keyCode, modifiers]] ([] = ผู้ใช้เอาคีย์ออก)
     static let storageKey = "customHotKeys"
 
     var id: String { rawValue }
@@ -50,23 +45,44 @@ enum HotKeyAction: String, CaseIterable, Identifiable {
         switch self {
         case .clipboard: L("เปิดประวัติ Clipboard", "Open clipboard history")
         case .colorPicker: L("เลือกสีจากหน้าจอ", "Pick a color from screen")
+        case .cleaner: L("เปิดล้างเครื่อง", "Open Clean My Mac")
+        case .cleaningLock: L("เริ่มล็อกคีย์บอร์ด", "Start keyboard lock")
         case .shortcuts: L("ดูคีย์ลัดของ Mac", "Show Mac shortcuts")
         }
     }
 
-    var defaultKey: HotKey {
+    /// หมวดในหน้าตั้งค่าของฟีเจอร์นี้ (ใช้ไอคอน/สีเดียวกัน)
+    var section: SettingsSection {
+        switch self {
+        case .clipboard: .clipboard
+        case .colorPicker: .colorPicker
+        case .cleaner: .cleaner
+        case .cleaningLock: .cleaningLock
+        case .shortcuts: .macShortcuts
+        }
+    }
+
+    /// คีย์เริ่มต้น (nil = ฟีเจอร์นี้ไม่มีคีย์จนกว่าผู้ใช้จะตั้งเอง)
+    var defaultKey: HotKey? {
         switch self {
         case .clipboard: HotKey(keyCode: KeyCode.v, modifiers: [.maskCommand, .maskShift])
         case .colorPicker: HotKey(keyCode: KeyCode.c, modifiers: [.maskCommand, .maskAlternate])
         case .shortcuts: HotKey(keyCode: KeyCode.k, modifiers: [.maskCommand, .maskAlternate])
+        case .cleaner, .cleaningLock: nil
         }
     }
 
-    /// คีย์ลัดที่ใช้อยู่ — อ่านตรงจาก UserDefaults (เรียกได้ทุกที่) / เขียนผ่าน AppSettings.setHotKey เท่านั้น
-    var current: HotKey {
+    /// คีย์ลัดที่ใช้อยู่ (nil = ไม่มี) — อ่านตรงจาก UserDefaults (เรียกได้ทุกที่) / เขียนผ่าน AppSettings.setHotKey เท่านั้น
+    var current: HotKey? {
         let saved = UserDefaults.standard.dictionary(forKey: Self.storageKey) as? [String: [Int]]
-        guard let pair = saved?[rawValue], pair.count == 2 else { return defaultKey }
+        guard let pair = saved?[rawValue] else { return defaultKey }
+        guard pair.count == 2 else { return nil }  // [] = ผู้ใช้เอาคีย์ออก
         return HotKey(keyCode: CGKeyCode(pair[0]), modifiers: CGEventFlags(rawValue: UInt64(pair[1])))
+    }
+
+    /// เช่น "⇧⌘V" หรือ "ยังไม่ได้ตั้ง"
+    var displayText: String {
+        current?.display ?? L("ยังไม่ได้ตั้ง", "Not set")
     }
 
     var isCustomized: Bool { current != defaultKey }

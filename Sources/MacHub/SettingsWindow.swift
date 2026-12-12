@@ -2,15 +2,19 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// หมวดในหน้าตั้งค่า — ใช้ไอคอนชุดเดียวกับปุ่มลัดใน dashboard
+/// หมวดในหน้าตั้งค่า (ลำดับใน enum = ลำดับใน sidebar) — ใช้ไอคอนชุดเดียวกับปุ่มลัดใน dashboard
+/// ทุกฟีเจอร์มีหน้าของตัวเอง: ① เปิด/ปิด ② คีย์ลัด ③ ค่าตั้งเฉพาะ ④ ปุ่มเปิดตอนนี้
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, temperature, battery, clipboard, colorPicker, cleaningLock
+    case general, hotkeys, temperature, battery, cleaner, clipboard, colorPicker, cleaningLock, macShortcuts
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: L("ทั่วไป", "General")
+        case .hotkeys: L("คีย์ลัด", "Shortcuts")
+        case .cleaner: L("ล้างเครื่อง", "Clean My Mac")
+        case .macShortcuts: L("คีย์ลัดของ Mac", "Mac Shortcuts")
         case .temperature: L("อุณหภูมิ & RAM", "Temperature & RAM")
         case .battery: L("แบตเตอรี่", "Battery")
         case .clipboard: "Clipboard"
@@ -23,6 +27,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .general: "gearshape.fill"
+        case .hotkeys: "command"
+        case .cleaner: "sparkles"
+        case .macShortcuts: "list.bullet.rectangle.fill"
         case .temperature: "thermometer.medium"
         case .battery: "battery.100.bolt"
         case .clipboard: "doc.on.clipboard.fill"
@@ -34,6 +41,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .general: .gray
+        case .hotkeys: .indigo
+        case .cleaner: .purple
+        case .macShortcuts: .brown
         case .temperature: .orange
         case .battery: .green
         case .clipboard: .blue
@@ -54,7 +64,13 @@ struct SettingsContext {
     let showAbout: @MainActor () -> Void
     /// รายชื่อเซ็นเซอร์ของเครื่องนี้ (หน้าตั้งรอบการอ่าน)
     let sensors: @MainActor () -> [SensorDescriptor]
+    /// ปุ่ม "เปิด … ตอนนี้" ท้ายหน้าฟีเจอร์
+    let openClipboard: @MainActor () -> Void
+    let openCleaner: @MainActor () -> Void
 }
+
+/// ไปหมวดอื่นในหน้าตั้งค่า (เช่น กด "เปลี่ยน…" ที่แถวคีย์ลัด → ไปหน้าคีย์ลัด)
+typealias SettingsNavigate = @MainActor (SettingsSection) -> Void
 
 @MainActor
 final class SettingsNavigation: ObservableObject {
@@ -109,13 +125,17 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var detail: some View {
+        let navigate: SettingsNavigate = { [navigation] in navigation.selection = $0 }
         switch navigation.selection ?? .general {
         case .general: GeneralSettingsView(context: context)
+        case .hotkeys: HotKeysSettingsView(keyboard: context.keyboard, navigate: navigate)
         case .temperature: TemperatureSettingsView(sensors: context.sensors())
         case .battery: BatterySettingsView(manager: context.battery)
-        case .clipboard: ClipboardSettingsView(clipboard: context.clipboard)
-        case .colorPicker: ColorPickerSettingsView(context: context, colors: context.colorPicker.state)
-        case .cleaningLock: CleaningLockSettingsView(context: context)
+        case .cleaner: CleanerSettingsView(open: context.openCleaner, navigate: navigate)
+        case .clipboard: ClipboardSettingsView(clipboard: context.clipboard, open: context.openClipboard, navigate: navigate)
+        case .colorPicker: ColorPickerSettingsView(context: context, colors: context.colorPicker.state, navigate: navigate)
+        case .cleaningLock: CleaningLockSettingsView(context: context, navigate: navigate)
+        case .macShortcuts: MacShortcutsSettingsView()
         }
     }
 }
@@ -192,7 +212,7 @@ private struct GeneralSettingsView: View {
     @State private var launchAtLogin = false
 
     var body: some View {
-        SettingsPage(section: .general, subtitle: L("การเริ่มต้นแอป ภาษา และสิทธิ์ที่ต้องใช้", "Startup, language and required permissions")) {
+        SettingsPage(section: .general, subtitle: L("ภาษา การเริ่มต้นแอป และสิทธิ์ที่ต้องใช้", "Language, startup and required permissions")) {
             languageSection
             ClassicSection(header: L("การเริ่มต้น", "Startup")) {
                 Toggle(L("เปิดอัตโนมัติตอนเข้าเครื่อง", "Open at login"), isOn: Binding(
@@ -202,7 +222,6 @@ private struct GeneralSettingsView: View {
                 .classicRow()
             }
             PermissionSection(keyboard: context.keyboard)
-            HotKeySettingsSection(keyboard: context.keyboard)
             ClassicSection {
                 Button { context.showAbout() } label: {
                     HStack {
@@ -246,28 +265,45 @@ private struct GeneralSettingsView: View {
     }
 }
 
-/// สถานะสิทธิ์ Accessibility (อัปเดตเองทันทีที่ได้สิทธิ์)
+/// สถานะสิทธิ์ทั้งหมดที่แอปใช้ (Accessibility อัปเดตเองทันที / Full Disk Access เช็กใหม่ตอนกลับมาที่แอป)
 private struct PermissionSection: View {
     @ObservedObject var keyboard: KeyboardInterceptor
+    @State private var hasDiskAccess = Permissions.hasFullDiskAccess
 
     var body: some View {
-        let keys = "\(HotKey.clipboard.display), \(HotKey.colorPicker.display), \(HotKey.shortcuts.display)"
         ClassicSection(header: L("สิทธิ์", "Permissions"),
-                       footer: L("ต้องใช้สำหรับปุ่มลัด (\(keys)) และการล็อกคีย์บอร์ด",
-                                 "Needed for shortcuts (\(keys)) and the keyboard lock")) {
-            HStack {
-                if keyboard.isRunning {
-                    Label(L("ได้รับสิทธิ์ Accessibility แล้ว", "Accessibility permission granted"), systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                } else {
-                    Label(L("ยังไม่ได้สิทธิ์ Accessibility", "No Accessibility permission"), systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                }
-                Spacer()
-                Button(L("เปิด System Settings", "Open System Settings")) { Permissions.openAccessibilitySettings() }
-            }
-            .classicRow()
+                       footer: L("Accessibility: คีย์ลัดและการล็อกคีย์บอร์ด · Full Disk Access: ให้ล้างเครื่องสแกนแคช log และถังขยะได้ครบ",
+                                 "Accessibility: shortcuts and the keyboard lock · Full Disk Access: lets Clean My Mac fully scan caches, logs and Trash")) {
+            PermissionRow(title: "Accessibility", granted: keyboard.isRunning, open: Permissions.openAccessibilitySettings)
+            ClassicDivider()
+            PermissionRow(title: "Full Disk Access", granted: hasDiskAccess, open: Permissions.openFullDiskAccessSettings)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            hasDiskAccess = Permissions.hasFullDiskAccess
+        }
+    }
+}
+
+/// แถว "ชื่อสิทธิ์ ........ ✓ ได้รับแล้ว" หรือ "⚠︎ ยังไม่ได้ [เปิด System Settings]"
+private struct PermissionRow: View {
+    let title: String
+    let granted: Bool
+    let open: @MainActor () -> Void
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if granted {
+                Label(L("ได้รับแล้ว", "Granted"), systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            } else {
+                Label(L("ยังไม่ได้", "Not granted"), systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Button(L("เปิด System Settings", "Open System Settings")) { open() }
+            }
+        }
+        .classicRow()
     }
 }
 
@@ -306,29 +342,39 @@ private struct TemperatureSettingsView: View {
 
 private struct ClipboardSettingsView: View {
     @ObservedObject var clipboard: ClipboardManager
+    let open: @MainActor () -> Void
+    let navigate: SettingsNavigate
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
         SettingsPage(section: .clipboard, subtitle: L("เก็บประวัติข้อความ รูป และไฟล์ที่ copy", "Keeps a history of copied text, images and files")) {
-            ClassicSection(footer: L("ปุ่มลัด \(HotKey.clipboard.display) · ปิดแล้วจะหยุดเก็บประวัติและปุ่มลัดจะใช้ไม่ได้",
-                                      "Shortcut \(HotKey.clipboard.display) · turning off stops recording history and disables the shortcut")) {
+            ClassicSection(footer: L("ปิดแล้วจะหยุดเก็บประวัติ และคีย์ลัดจะใช้ไม่ได้",
+                                      "Turning off stops recording history and disables the shortcut")) {
                 Toggle(L("เปิดใช้ประวัติ Clipboard", "Enable clipboard history"), isOn: $settings.clipboardEnabled).classicRow()
-            }
-            ClassicSection(header: L("ประวัติ", "History")) {
-                ClassicPickerRow(title: L("จำนวนรายการสูงสุด", "Maximum items"), selection: $settings.clipboardMaxItems) {
-                    ForEach(AppSettings.clipboardMaxItemsChoices, id: \.self) { Text(L("\($0) รายการ", "\($0) items")).tag($0) }
-                }
                 ClassicDivider()
-                HStack {
-                    Text(L("ตอนนี้มี \(clipboard.items.count) รายการ", "\(clipboard.items.count) items now"))
-                    Spacer()
-                    Button(L("ล้างประวัติ", "Clear history"), role: .destructive) { clipboard.clear() }
-                        .disabled(clipboard.items.isEmpty)
-                }
-                .classicRow()
+                HotKeyLinkRow(action: .clipboard, navigate: navigate)
             }
-            .disabled(!settings.clipboardEnabled)
+            historySection
+            Button(L("เปิด Clipboard ตอนนี้", "Open clipboard now")) { open() }
+                .disabled(!settings.clipboardEnabled)
         }
+    }
+
+    private var historySection: some View {
+        ClassicSection(header: L("ประวัติ", "History")) {
+            ClassicPickerRow(title: L("จำนวนรายการสูงสุด", "Maximum items"), selection: $settings.clipboardMaxItems) {
+                ForEach(AppSettings.clipboardMaxItemsChoices, id: \.self) { Text(L("\($0) รายการ", "\($0) items")).tag($0) }
+            }
+            ClassicDivider()
+            HStack {
+                Text(L("ตอนนี้มี \(clipboard.items.count) รายการ", "\(clipboard.items.count) items now"))
+                Spacer()
+                Button(L("ล้างประวัติ", "Clear history"), role: .destructive) { clipboard.clear() }
+                    .disabled(clipboard.items.isEmpty)
+            }
+            .classicRow()
+        }
+        .disabled(!settings.clipboardEnabled)
     }
 }
 
@@ -337,12 +383,15 @@ private struct ClipboardSettingsView: View {
 private struct ColorPickerSettingsView: View {
     let context: SettingsContext
     @ObservedObject var colors: ColorPickerState
+    let navigate: SettingsNavigate
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
         SettingsPage(section: .colorPicker, subtitle: L("ดูดสีจากหน้าจอ แล้ว copy เป็น HEX / RGB / HSL", "Pick any color on screen and copy it as HEX / RGB / HSL")) {
-            ClassicSection(footer: L("ปุ่มลัด", "Shortcut") + " \(HotKey.colorPicker.display)") {
+            ClassicSection {
                 Toggle(L("เปิดใช้การเลือกสี", "Enable color picker"), isOn: $settings.colorPickerEnabled).classicRow()
+                ClassicDivider()
+                HotKeyLinkRow(action: .colorPicker, navigate: navigate)
             }
             ClassicSection {
                 HStack {
@@ -364,12 +413,15 @@ private struct ColorPickerSettingsView: View {
 
 private struct CleaningLockSettingsView: View {
     let context: SettingsContext
+    let navigate: SettingsNavigate
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
         SettingsPage(section: .cleaningLock, subtitle: L("ล็อกคีย์บอร์ดชั่วคราวเพื่อเช็ดทำความสะอาด", "Temporarily lock the keyboard so you can wipe it")) {
             ClassicSection {
                 Toggle(L("เปิดใช้การล็อกคีย์บอร์ด", "Enable keyboard lock"), isOn: $settings.cleaningLockEnabled).classicRow()
+                ClassicDivider()
+                HotKeyLinkRow(action: .cleaningLock, navigate: navigate)
             }
             ClassicSection(footer: L("ปลดล็อกก่อนเวลาได้โดยเอาเมาส์กด \"เสร็จแล้ว\"", "Unlock early by clicking \"Done\" with the mouse")) {
                 ClassicPickerRow(title: L("ปลดล็อกอัตโนมัติหลัง", "Unlock automatically after"), selection: $settings.cleaningLockDuration) {

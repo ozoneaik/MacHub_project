@@ -15,7 +15,7 @@ struct HotKeySettingsSection: View {
     @State private var notes: [HotKeyAction: String] = [:]
 
     var body: some View {
-        ClassicSection(header: L("ปุ่มลัด", "Shortcuts"), footer: footer) {
+        ClassicSection(header: L("คีย์ลัดของ MacHub", "MacHub shortcuts"), footer: footer) {
             ForEach(Array(HotKeyAction.allCases.enumerated()), id: \.element) { index, action in
                 if index > 0 { ClassicDivider() }
                 HotKeyRow(action: action, state: state(of: action), note: notes[action],
@@ -89,7 +89,7 @@ struct HotKeySettingsSection: View {
 /// แถว: ชื่อฟีเจอร์ (+ ซ้ำกับอะไร) ........ [↺] [ปุ่มคีย์ลัด]
 private struct HotKeyRow: View {
     enum State: Equatable {
-        case idle(HotKey), recording, checking
+        case idle(HotKey?), recording, checking
     }
 
     let action: HotKeyAction
@@ -100,6 +100,7 @@ private struct HotKeyRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            ClassicIcon(symbol: action.section.icon, color: action.section.color, size: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.title)
                 if let note {
@@ -112,7 +113,8 @@ private struct HotKeyRow: View {
             Spacer()
             if showsReset {
                 Button(action: reset) { Image(systemName: "arrow.counterclockwise") }
-                    .help(L("กลับไปใช้", "Reset to") + " \(action.defaultKey.display)")
+                    .help(action.defaultKey.map { L("กลับไปใช้", "Reset to") + " " + $0.display }
+                          ?? L("เอาคีย์ลัดออก", "Remove shortcut"))
                     .accessibilityLabel(L("คืนค่าเริ่มต้น", "Reset to default"))
             }
             Button(action: record) { label.frame(minWidth: 110) }
@@ -130,7 +132,7 @@ private struct HotKeyRow: View {
     @ViewBuilder
     private var label: some View {
         switch state {
-        case .idle(let key): Text(key.display).monospaced()
+        case .idle(let key): Text(key?.display ?? L("ตั้งคีย์…", "Set…")).monospaced()
         case .recording: Text(L("กดคีย์ลัดใหม่…", "Press shortcut…"))
         case .checking: HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("กำลังตรวจ…", "Checking…")) }
         }
@@ -163,15 +165,19 @@ enum ConflictAlert {
     }
 
     /// อธิบายว่าถ้ากดใช้ต่อจะเกิดอะไรขึ้น
-    private static func consequences(of conflicts: [ShortcutConflict], previous: HotKey) -> String {
+    private static func consequences(of conflicts: [ShortcutConflict], previous: HotKey?) -> String {
         var notes: [String] = []
         if conflicts.contains(where: { $0.swapWith == nil }) {
             notes.append(L("ถ้าใช้ต่อ MacHub จะดักคีย์นี้ก่อน คำสั่งเดิมของระบบหรือแอปนั้นจะใช้ไม่ได้ตอน MacHub เปิดอยู่",
                             "MacHub will catch this key first, so the original command won't work while MacHub is running."))
         }
         for other in conflicts.compactMap(\.swapWith) {
-            notes.append(L("ปุ่มลัด \"\(other.title)\" จะสลับไปใช้ \(previous.display) แทน",
-                            "\"\(other.title)\" will switch to \(previous.display)."))
+            if let previous {
+                notes.append(L("ปุ่มลัด \"\(other.title)\" จะสลับไปใช้ \(previous.display) แทน",
+                                "\"\(other.title)\" will switch to \(previous.display)."))
+            } else {
+                notes.append(L("ปุ่มลัด \"\(other.title)\" จะไม่มีคีย์ลัด", "\"\(other.title)\" will have no shortcut."))
+            }
         }
         return notes.joined(separator: "\n")
     }

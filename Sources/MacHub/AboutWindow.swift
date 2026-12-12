@@ -38,11 +38,11 @@ struct AboutView: View {
         [
             ("thermometer.medium", L("ดูอุณหภูมิ CPU / GPU และ RAM", "CPU / GPU temperature and RAM")),
             ("battery.75percent", L("จำกัดการชาร์จแบต", "Battery charge limit")),
-            ("doc.on.clipboard", L("ประวัติ Clipboard", "Clipboard history") + " (\(HotKey.clipboard.display))"),
-            ("eyedropper", L("เลือกสีจากหน้าจอ", "Screen color picker") + " (\(HotKey.colorPicker.display))"),
+            ("doc.on.clipboard", L("ประวัติ Clipboard", "Clipboard history") + " (\(HotKeyAction.clipboard.displayText))"),
+            ("eyedropper", L("เลือกสีจากหน้าจอ", "Screen color picker") + " (\(HotKeyAction.colorPicker.displayText))"),
             ("keyboard", L("ล็อกคีย์บอร์ดเพื่อทำความสะอาด", "Keyboard lock for cleaning")),
             ("sparkles", L("ล้างเครื่อง", "Clean my Mac")),
-            ("command", L("สรุปคีย์ลัดของ Mac", "Mac shortcuts cheat sheet") + " (\(HotKey.shortcuts.display))"),
+            ("command", L("สรุปคีย์ลัดของ Mac", "Mac shortcuts cheat sheet") + " (\(HotKeyAction.shortcuts.displayText))"),
         ]
     }
 

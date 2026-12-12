@@ -158,12 +158,12 @@ enum ShortcutCatalog {
         ])
     }
 
+    /// คีย์ลัดของ MacHub เอง (เฉพาะฟีเจอร์ที่ตั้งคีย์ไว้)
     private static var machub: ShortcutCategory {
-        ShortcutCategory(title: machubTitle, icon: "sparkles", color: .indigo, shortcuts: [
-            MacShortcut(hotKey: .clipboard, HotKeyAction.clipboard.title),
-            MacShortcut(hotKey: .colorPicker, HotKeyAction.colorPicker.title),
-            MacShortcut(hotKey: .shortcuts, L("เปิดหน้าคีย์ลัดนี้", "Open this cheat sheet")),
-        ])
+        let shortcuts = HotKeyAction.allCases.compactMap { action in
+            action.current.map { MacShortcut(hotKey: $0, action.title) }
+        }
+        return ShortcutCategory(title: machubTitle, icon: "sparkles", color: .indigo, shortcuts: shortcuts)
     }
 }
 

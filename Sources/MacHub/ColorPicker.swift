@@ -212,7 +212,7 @@ struct ColorPickerView: View {
             Button {
                 onPickAgain()
             } label: {
-                Label(L("เลือกสีใหม่", "Pick again") + "  (\(HotKey.colorPicker.display))", systemImage: "eyedropper")
+                Label(L("เลือกสีใหม่", "Pick again") + "  (\(HotKeyAction.colorPicker.displayText))", systemImage: "eyedropper")
             }
         }
         .padding(16)

@@ -27,9 +27,21 @@ enum CleanCategory: String, CaseIterable, Identifiable {
         case .logs: "~/Library/Logs, DiagnosticReports"
         case .developer: "Xcode DerivedData, .build, node_modules"
         case .trash: L("ไฟล์ที่ลบไปแล้วแต่ยังกินพื้นที่", "Deleted files still taking up space")
-        case .oldDownloads: L("ไม่ได้เปิดเกิน \(DiskScanner.oldDownloadDays) วัน", "Not opened in \(DiskScanner.oldDownloadDays) days")
-        case .largeOldFiles: L("ใหญ่กว่า 500 MB และไม่ได้เปิดเกิน 6 เดือน", "Over 500 MB, not opened in 6 months")
+        case .oldDownloads: oldDownloadsSubtitle
+        case .largeOldFiles: largeFilesSubtitle
         }
+    }
+
+    private var oldDownloadsSubtitle: String {
+        let days = CleanerCriteria.daysText(CleanerCriteria.current.oldDownloadDays)
+        return L("ไม่ได้เปิดเกิน \(days)", "Not opened in \(days)")
+    }
+
+    private var largeFilesSubtitle: String {
+        let criteria = CleanerCriteria.current
+        let size = CleanerCriteria.sizeText(criteria.largeFileMB)
+        let days = CleanerCriteria.daysText(criteria.largeFileDays)
+        return L("ใหญ่กว่า \(size) และไม่ได้เปิดเกิน \(days)", "Over \(size), not opened in \(days)")
     }
 
     /// คำอธิบายหัวรายการ (หน้าผลการสแกน)
@@ -73,6 +85,54 @@ enum CleanCategory: String, CaseIterable, Identifiable {
 
     /// true = ปลอดภัย ลบได้เลย (ติ๊กให้อัตโนมัติ) / false = ควรตรวจก่อน
     var isSafe: Bool { self != .oldDownloads && self != .largeOldFiles }
+}
+
+/// เกณฑ์อายุ/ขนาดไฟล์ของการสแกน (ปรับได้ในตั้งค่า › ล้างเครื่อง)
+struct CleanerCriteria: Equatable {
+    var oldDownloadDays = 90
+    var largeFileMB = 500
+    var largeFileDays = 180
+    /// โฟลเดอร์ build ที่แก้ไขภายในกี่วัน = ถือว่ายังใช้อยู่ ไม่ติ๊กให้
+    var inUseDays = 7
+
+    // ตัวเลือกในหน้าตั้งค่า
+    static let oldDownloadChoices = [30, 60, 90, 180, 365]
+    static let largeFileMBChoices = [100, 250, 500, 1000, 2000]
+    static let largeFileDayChoices = [30, 90, 180, 365]
+    static let inUseChoices = [1, 3, 7, 14, 30]
+
+    private static let storageKey = "cleanerCriteria"
+
+    var largeFileBytes: Int64 { Int64(largeFileMB) * 1_000_000 }
+
+    /// อ่านตรงจาก UserDefaults (เรียกได้ทุกที่ รวมถึงตอนสแกนบน background) / เขียนผ่าน AppSettings.cleanerCriteria
+    static var current: CleanerCriteria {
+        let saved = UserDefaults.standard.dictionary(forKey: storageKey) as? [String: Int] ?? [:]
+        var criteria = CleanerCriteria()
+        criteria.oldDownloadDays = saved["oldDownloadDays"] ?? criteria.oldDownloadDays
+        criteria.largeFileMB = saved["largeFileMB"] ?? criteria.largeFileMB
+        criteria.largeFileDays = saved["largeFileDays"] ?? criteria.largeFileDays
+        criteria.inUseDays = saved["inUseDays"] ?? criteria.inUseDays
+        return criteria
+    }
+
+    func save() {
+        let values = ["oldDownloadDays": oldDownloadDays, "largeFileMB": largeFileMB,
+                      "largeFileDays": largeFileDays, "inUseDays": inUseDays]
+        UserDefaults.standard.set(values, forKey: Self.storageKey)
+    }
+
+    /// เช่น 7 → "7 วัน", 90 → "3 เดือน", 365 → "1 ปี"
+    static func daysText(_ days: Int) -> String {
+        if days % 365 == 0 { return L("\(days / 365) ปี", days == 365 ? "1 year" : "\(days / 365) years") }
+        if days >= 60 && days % 30 == 0 { return L("\(days / 30) เดือน", "\(days / 30) months") }
+        return L("\(days) วัน", days == 1 ? "1 day" : "\(days) days")
+    }
+
+    /// เช่น 500 → "500 MB", 2000 → "2 GB"
+    static func sizeText(_ megabytes: Int) -> String {
+        megabytes >= 1000 ? "\(megabytes / 1000) GB" : "\(megabytes) MB"
+    }
 }
 
 /// ไฟล์หรือโฟลเดอร์ 1 รายการที่น่าจะลบได้

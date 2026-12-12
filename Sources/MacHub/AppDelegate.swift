@@ -25,7 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pickColor: { [unowned self] in pickColor() },
         startCleaningLock: { [unowned self] in startCleaningLock() },
         showAbout: { [unowned self] in about.show() },
-        sensors: { [unowned self] in monitor.sensorCatalog }
+        sensors: { [unowned self] in monitor.sensorCatalog },
+        openClipboard: { [unowned self] in clipboardPanel.show() },
+        openCleaner: { [unowned self] in cleaner.show() }
     ))
 
     // status bar + dashboard
@@ -183,13 +185,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyboard.onKeyDown = { [weak self] keyCode, flags in
             guard let self else { return false }
 
-            // คีย์ลัด: (ปุ่ม, เปิดใช้อยู่ไหม, ทำอะไร)
-            let hotKeys: [(HotKey, Bool, () -> Void)] = [
+            // คีย์ลัด: (ฟีเจอร์, เปิดใช้อยู่ไหม, ทำอะไร) — ฟีเจอร์ที่ยังไม่ได้ตั้งคีย์จะไม่มีทางตรง
+            let hotKeys: [(HotKeyAction, Bool, () -> Void)] = [
                 (.clipboard, settings.isEnabled(.clipboard), { self.clipboardPanel.toggle() }),
                 (.colorPicker, settings.isEnabled(.colorPicker), { self.colorPicker.pick() }),
+                (.cleaner, true, { self.cleaner.show() }),
+                (.cleaningLock, settings.isEnabled(.cleaningLock), { self.startCleaningLock() }),
                 (.shortcuts, true, { self.shortcuts.show() }),  // หน้าคีย์ลัด เปิดใช้เสมอ
             ]
-            if let (_, _, action) = hotKeys.first(where: { $0.0.matches(keyCode, flags) && $0.1 }) {
+            if let (_, _, action) = hotKeys.first(where: { $0.1 && $0.0.current?.matches(keyCode, flags) == true }) {
                 action()
                 return true
             }

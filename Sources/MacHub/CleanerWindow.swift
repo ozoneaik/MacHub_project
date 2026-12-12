@@ -67,6 +67,7 @@ struct CleanerView: View {
 
 struct CleanerStartView: View {
     @ObservedObject var model: CleanerModel
+    @ObservedObject private var settings = AppSettings.shared
     @State private var hasDiskAccess = Permissions.hasFullDiskAccess
 
     var body: some View {
@@ -91,7 +92,7 @@ struct CleanerStartView: View {
             Spacer(minLength: 0)
             Button { model.startScan() } label: { Label(L("เริ่มสแกน", "Start scan"), systemImage: "magnifyingglass") }
                 .buttonStyle(ClassicLargeButtonStyle())
-                .disabled(model.enabled.isEmpty)
+                .disabled(settings.cleanerCategories.isEmpty)
             ClassicFooter(text: L("ยังไม่ลบอะไรจนกว่าคุณจะยืนยัน", "Nothing is deleted until you confirm"))
         }
         .frame(maxHeight: .infinity)
@@ -101,7 +102,7 @@ struct CleanerStartView: View {
         ClassicSection(header: L("สิ่งที่จะสแกน", "What to scan")) {
             ForEach(Array(CleanCategory.allCases.enumerated()), id: \.element) { index, category in
                 if index > 0 { ClassicDivider() }
-                Toggle(isOn: model.binding(for: category)) { CategoryLabel(category: category) }
+                Toggle(isOn: settings.binding(for: category)) { CategoryLabel(category: category) }
                     .classicRow(minHeight: 50)
             }
         }

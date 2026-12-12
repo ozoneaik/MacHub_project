@@ -270,15 +270,15 @@ private struct QuickActions: View {
 
     var body: some View {
         let items = [
-            QuickAction(section: .clipboard, title: "Clipboard", detail: HotKey.clipboard.display,
+            QuickAction(section: .clipboard, title: "Clipboard", detail: HotKeyAction.clipboard.displayText,
                         action: .openClipboard),
-            QuickAction(section: .colorPicker, title: L("เลือกสี", "Color"), detail: HotKey.colorPicker.display,
+            QuickAction(section: .colorPicker, title: L("เลือกสี", "Color"), detail: HotKeyAction.colorPicker.displayText,
                         action: .pickColor),
             QuickAction(section: .cleaningLock, title: L("ล็อกคีย์บอร์ด", "Key lock"),
                         detail: AppSettings.durationText(settings.cleaningLockDuration), action: .startCleaningLock),
-            QuickAction(icon: "command", color: .indigo, title: L("คีย์ลัด Mac", "Shortcuts"), detail: HotKey.shortcuts.display,
+            QuickAction(section: .macShortcuts, title: L("คีย์ลัด Mac", "Shortcuts"), detail: HotKeyAction.shortcuts.displayText,
                         action: .showShortcuts),
-            QuickAction(icon: "sparkles", color: .purple, title: L("ล้างเครื่อง", "Clean"), detail: L("สแกนดิสก์", "Scan disk"),
+            QuickAction(section: .cleaner, title: L("ล้างเครื่อง", "Clean"), detail: L("สแกนดิสก์", "Scan disk"),
                         action: .openCleaner),
         ].filter { $0.section.map { settings.isEnabled($0) } ?? true }
 

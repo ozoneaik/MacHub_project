@@ -3,19 +3,19 @@ import Foundation
 /// สแกนดิสก์หาไฟล์ที่น่าจะลบได้ — อ่านอย่างเดียว ไม่ลบอะไรทั้งสิ้น
 /// ต้องเรียกจาก background thread (บางหมวดเดินทั้งโฟลเดอร์ home ใช้เวลาหลายวินาที)
 struct DiskScanner {
-    // เกณฑ์ของแต่ละหมวด
-    static let oldDownloadDays = 90
-    static let largeFileDays = 180
-    static let largeFileBytes: Int64 = 500_000_000
-    /// โฟลเดอร์ build ที่แก้ไขภายในกี่วัน = ถือว่ายังใช้อยู่ ไม่ติ๊กให้
-    static let inUseDays = 7
     /// โฟลเดอร์ที่มักเก็บโปรเจค (หา node_modules / .build ในนี้)
     static let projectRoots = ["workspace", "development", "Developer", "Projects", "Documents"]
     /// ชื่อโฟลเดอร์ build ที่สร้างใหม่ได้
     static let buildFolderNames: Set<String> = ["node_modules", ".build"]
 
+    /// เกณฑ์อายุ/ขนาดไฟล์ (มาจากตั้งค่า › ล้างเครื่อง)
+    let criteria: CleanerCriteria
     private let fileManager = FileManager.default
     private let home = FileManager.default.homeDirectoryForCurrentUser
+
+    init(criteria: CleanerCriteria = .current) {
+        self.criteria = criteria
+    }
 
     /// สแกนหนึ่งหมวด — โยน CancellationError ถ้าผู้ใช้กดยกเลิก
     func scan(_ category: CleanCategory) throws -> [CleanItem] {
@@ -44,7 +44,7 @@ struct DiskScanner {
         for folder in try buildFolders() {
             let project = folder.deletingLastPathComponent().lastPathComponent
             let item = try makeItem(folder, category: .developer, name: "\(folder.lastPathComponent) · \(project)",
-                                    inUse: isUsed(folder, withinDays: Self.inUseDays))
+                                    inUse: isUsed(folder, withinDays: criteria.inUseDays))
             if let item { items.append(item) }
         }
         return items
@@ -59,7 +59,7 @@ struct DiskScanner {
     /// ไฟล์ใน Downloads ที่ไม่ได้เปิดนาน
     private func oldDownloads() throws -> [CleanItem] {
         try contents(of: home.appendingPathComponent("Downloads"))
-            .filter { !isUsed($0, withinDays: Self.oldDownloadDays) }
+            .filter { !isUsed($0, withinDays: criteria.oldDownloadDays) }
             .compactMap { try makeItem($0, category: .oldDownloads) }
     }
 
@@ -77,8 +77,8 @@ struct DiskScanner {
             if skipped.contains(url.path) { walker.skipDescendants(); continue }
             let values = try? url.resourceValues(forKeys: Set(keys))
             let bytes = Int64(values?.totalFileAllocatedSize ?? 0)
-            guard values?.isRegularFile == true, bytes >= Self.largeFileBytes,
-                  !isUsed(url, withinDays: Self.largeFileDays) else { continue }
+            guard values?.isRegularFile == true, bytes >= criteria.largeFileBytes,
+                  !isUsed(url, withinDays: criteria.largeFileDays) else { continue }
             items.append(CleanItem(url: url, category: .largeOldFiles, name: url.lastPathComponent,
                                    bytes: bytes, lastUsed: lastUsedDate(of: url)))
         }
