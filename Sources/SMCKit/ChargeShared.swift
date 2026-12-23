@@ -4,7 +4,7 @@ import Foundation
 
 public enum ChargeHelperInfo {
     /// เพิ่มเลขนี้ทุกครั้งที่แก้โค้ดตัวช่วย → แอปจะรู้ว่าต้องติดตั้งตัวช่วยใหม่
-    public static let version = "3"
+    public static let version = "4"
     public static let label = "com.phuwadech.machub.chargehelper"
     /// ที่อยู่ของตัวช่วยหลังติดตั้ง (เป็นของ root แก้ไขไม่ได้ถ้าไม่ใช่ admin)
     public static let installedPath = "/Library/PrivilegedHelperTools/\(label)"

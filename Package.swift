@@ -24,5 +24,11 @@ let package = Package(
             dependencies: ["SMCKit"],
             path: "Sources/MacHubChargeHelper"
         ),
+        // test ของตรรกะการชาร์จ (รันด้วย `swift test` ต้องมี Xcode)
+        .testTarget(
+            name: "SMCKitTests",
+            dependencies: ["SMCKit"],
+            path: "Tests/SMCKitTests"
+        ),
     ]
 )

@@ -43,7 +43,10 @@ Sources/MacHub/
 └── KeyCode.swift            รหัสปุ่มคีย์บอร์ด
 Sources/SMCKit/              อ่าน/เขียนชิป SMC + รูปแบบค่าตั้ง (ใช้ร่วมกันทั้งแอปและตัวช่วย)
 Sources/MacHubChargeHelper/  ตัวช่วยจัดการแบต (LaunchDaemon รันเป็น root)
+Tests/SMCKitTests/           test ของตรรกะการชาร์จ (ChargePolicy)
 ```
+
+รัน test: `swift test` (ต้องมี Xcode ตัวเต็ม ส่วนการ build แอปใช้แค่ Command Line Tools)
 
 ## ข้อควรรู้
 

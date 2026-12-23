@@ -114,12 +114,6 @@ final class SMCSwitches {
 
 // MARK: - อ่านสถานะแบต
 
-struct BatteryState {
-    let percent: Int
-    let onAC: Bool
-    let isCharging: Bool
-}
-
 func readBattery() -> BatteryState? {
     guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
           let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
@@ -168,11 +162,7 @@ final class ChargeDaemon {
     private let switches: SMCSwitches
     private var config = ChargeConfig.default
 
-    // สถานะที่ต้องจำข้ามรอบ (กันสลับไปมาถี่ๆ)
-    private var limitHold = false   // ถึง limit แล้ว หยุดชาร์จอยู่
-    private var heatHold = false    // ร้อนเกิน หยุดชาร์จอยู่
-    private var inhibited = false
-    private var discharging = false
+    private var policy = ChargePolicy()
 
     private var sleepAssertion: IOPMAssertionID = 0
     private var timer: DispatchSourceTimer?
@@ -181,9 +171,6 @@ final class ChargeDaemon {
     private var powerPort: io_connect_t = 0
     private var powerNotifier: io_object_t = 0
     private var powerNotifyPort: IONotificationPortRef?
-
-    private let resumeGap = ChargeConfig.resumeGap  // ชาร์จต่อเมื่อลดลงต่ำกว่า limit กี่ %
-    private let heatGap = ChargeConfig.heatGap  // ชาร์จต่อเมื่อเย็นลงกี่ °C
 
     init(switches: SMCSwitches) {
         self.switches = switches
@@ -219,61 +206,36 @@ final class ChargeDaemon {
         exit(0)
     }
 
-    // MARK: ตัดสินใจ
+    // MARK: ตัดสินใจ (ตรรกะอยู่ใน ChargePolicy) แล้วสั่งฮาร์ดแวร์
 
     func apply() {
         config = readConfig()
         guard let battery = readBattery() else { return }
         let temperature = switches.batteryTemperature()
+        let decision = policy.decide(config: config, battery: battery, temperature: temperature,
+                                     canDisableAdapter: switches.canDisableAdapter)
 
-        // 1) Discharge ครั้งเดียว: ถึงเป้าแล้วล้างค่าเอง
-        var manualDischarge = false
-        if let target = config.dischargeTarget {
-            if battery.percent <= target {
-                config.dischargeTarget = nil
-                writeJSON(config, to: ChargeHelperInfo.configPath)
-            } else {
-                manualDischarge = true
-            }
+        if decision.dischargeTargetReached {
+            config.dischargeTarget = nil
+            writeJSON(config, to: ChargeHelperInfo.configPath)
         }
-        // 2) Discharge อัตโนมัติ: เกิน limit → ใช้แบตจนลงมาถึง limit
-        let autoDischarge = config.autoDischarge && config.isLimitOn && battery.percent > config.limit
-        discharging = battery.onAC && switches.canDisableAdapter && (manualDischarge || autoDischarge)
-
-        // 3) จำกัด %
-        if !config.isLimitOn {
-            limitHold = false
-        } else if battery.percent >= config.limit {
-            limitHold = true
-        } else if battery.percent <= config.limit - resumeGap {
-            limitHold = false
-        }
-
-        // 4) กันร้อน
-        if config.heatLimit <= 0 || temperature == nil {
-            heatHold = false
-        } else if let temperature, temperature >= Double(config.heatLimit) {
-            heatHold = true
-        } else if let temperature, temperature <= Double(config.heatLimit) - heatGap {
-            heatHold = false
-        }
-
-        inhibited = limitHold || heatHold || discharging
 
         // เช็คทุกรอบ เผื่อระบบรีเซ็ตค่ากลับเอง (เช่นหลังตื่นจาก sleep) — เขียนเฉพาะที่ไม่ตรง
-        switches.setChargingInhibited(inhibited)
-        switches.setAdapterDisabled(discharging)
+        switches.setChargingInhibited(decision.inhibited)
+        switches.setAdapterDisabled(decision.discharging)
+        setSleepPrevented(decision.preventSleep)
 
-        // 5) กันชาร์จเกินตอน sleep: กำลังชาร์จขึ้นไปหา limit → ห้าม sleep จนกว่าจะถึง
-        setSleepPrevented(config.preventSleep && config.isLimitOn && battery.onAC && !inhibited)
+        writeStatus(decision, battery: battery, temperature: temperature)
+    }
 
+    private func writeStatus(_ decision: ChargeDecision, battery: BatteryState, temperature: Double?) {
         writeJSON(ChargeStatus(
             percent: battery.percent,
             onAC: battery.onAC,
             isCharging: battery.isCharging,
-            inhibited: inhibited,
-            discharging: discharging,
-            heatHold: heatHold,
+            inhibited: decision.inhibited,
+            discharging: decision.discharging,
+            heatHold: decision.heatHold,
             temperature: temperature,
             sleepPrevented: sleepAssertion != 0,
             updated: Date()
@@ -332,9 +294,7 @@ final class ChargeDaemon {
     fileprivate func systemWillSleep() {
         // ห้ามตัดไฟจากสายระหว่าง sleep ไม่งั้นแบตจะลดลงเรื่อยๆ ทั้งคืน
         switches.setAdapterDisabled(false)
-        discharging = false
-        // ยังชาร์จไม่ถึง limit แต่ sleep อยู่ดี → ตัวช่วยดูไม่ได้ หยุดชาร์จไว้ก่อน กันชาร์จเกิน
-        if config.isLimitOn {
+        if ChargePolicy.shouldInhibitBeforeSleep(config: config) {
             switches.setChargingInhibited(true)
         }
     }
