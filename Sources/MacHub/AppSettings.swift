@@ -11,6 +11,7 @@ final class AppSettings: ObservableObject {
         case showTemperatureInBar, showRAMInBar, compactStatusBar
         /// ชื่อ key เดิมตั้งแต่สมัยที่ยังเป็นเมนู → ค่าที่ผู้ใช้ตั้งไว้ยังใช้ได้
         case showBatteryInDashboard = "showBatteryInMenu"
+        case topMemoryCount
         case clipboardEnabled, clipboardMaxItems
         case colorPickerEnabled, colorHistory
         case cleaningLockEnabled, cleaningLockDuration
@@ -26,6 +27,9 @@ final class AppSettings: ObservableObject {
     @Published var showRAMInBar: Bool { didSet { save(showRAMInBar, .showRAMInBar) } }
     /// ซ่อนไอคอน เหลือแค่ตัวเลข (ประหยัดที่บน menu bar)
     @Published var compactStatusBar: Bool { didSet { save(compactStatusBar, .compactStatusBar) } }
+
+    /// แสดง process ที่ใช้ RAM มากสุดกี่อันดับใน dashboard (0 = ไม่แสดง)
+    @Published var topMemoryCount: Int { didSet { save(topMemoryCount, .topMemoryCount) } }
 
     // แบต
     @Published var showBatteryInDashboard: Bool { didSet { save(showBatteryInDashboard, .showBatteryInDashboard) } }
@@ -65,6 +69,7 @@ final class AppSettings: ObservableObject {
     // รอบการอ่านค่าของแต่ละเซ็นเซอร์
     @Published var sensorIntervals: SensorIntervals { didSet { save(sensorIntervals.custom, .sensorIntervals) } }
 
+    static let topMemoryCountChoices = 1...20
     static let clipboardMaxItemsChoices = [20, 50, 100, 200]
     static let cleaningLockDurationChoices = [60, 120, 180, 300]
 
@@ -72,6 +77,7 @@ final class AppSettings: ObservableObject {
         showTemperatureInBar = Self.load(.showTemperatureInBar, true)
         showRAMInBar = Self.load(.showRAMInBar, true)
         compactStatusBar = Self.load(.compactStatusBar, false)
+        topMemoryCount = Self.load(.topMemoryCount, 5)
         showBatteryInDashboard = Self.load(.showBatteryInDashboard, true)
         clipboardEnabled = Self.load(.clipboardEnabled, true)
         clipboardMaxItems = Self.load(.clipboardMaxItems, 50)

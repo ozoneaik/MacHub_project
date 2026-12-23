@@ -179,6 +179,8 @@ struct DiskSpace {
 extension Int64 {
     /// เช่น 4_600_000_000 → "4.6 GB"
     var byteText: String { ByteCountFormatter.string(fromByteCount: self, countStyle: .file) }
+    /// ขนาด RAM (1 GB = 1024 MB) ให้ตรงกับ Activity Monitor
+    var memoryText: String { ByteCountFormatter.string(fromByteCount: self, countStyle: .memory) }
 }
 
 extension Sequence where Element == CleanItem {

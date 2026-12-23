@@ -5,6 +5,7 @@
 | ฟีเจอร์ | วิธีใช้ |
 |---|---|
 | 🌡 อุณหภูมิ + RAM | menu bar แสดงอุณหภูมิของ "จุดที่ร้อนที่สุด" ณ ตอนนั้น คลิกเพื่อดูว่าเป็นจุดไหน, ค่าเฉลี่ย/สูงสุดของ CPU และ GPU, แบต, SSD, Wi-Fi และเซ็นเซอร์ทั้งหมด |
+| 📊 process ที่ใช้ RAM มากสุด | คลิก menu bar → กล่อง "ใช้ RAM มากสุด" (เริ่มต้น 5 อันดับ) ตั้งได้ 1–20 อันดับหรือซ่อน ที่ ตั้งค่า → อุณหภูมิ & RAM |
 | 📋 ประวัติ Clipboard | กด `⌘⇧V` → พิมพ์ค้นหา → `↑↓` เลือก → `⏎` วางให้อัตโนมัติ (เก็บข้อความ รูป และไฟล์ 50 รายการล่าสุด) |
 | 🎨 เลือกสีจากหน้าจอ | กด `⌘⌥C` → แว่นขยายตามเมาส์ → คลิกเลือกสี → copy เป็น HEX / RGB / HSL (เก็บประวัติ 12 สี) |
 | 🧽 ล็อกคีย์บอร์ดเพื่อทำความสะอาด | เมนู → "ล็อกคีย์บอร์ดเพื่อทำความสะอาด" ทุกปุ่มกดไม่ติด 2 นาที หรือเอาเมาส์กด "เสร็จแล้ว" |
@@ -32,6 +33,7 @@ Sources/MacHub/
 ├── main.swift               จุดเริ่มต้นแอป
 ├── AppDelegate.swift        status bar, เมนู และเชื่อมทุกส่วนเข้าด้วยกัน
 ├── SystemMonitor.swift      อ่าน RAM และอุณหภูมิ
+├── TopMemory.swift          process ที่ใช้ RAM มากสุด (อ่าน + กล่องใน dashboard)
 ├── KeyboardInterceptor.swift ดักคีย์บอร์ดทั้งระบบ (คีย์ลัด + โหมดล็อก)
 ├── Clipboard.swift          เก็บประวัติ clipboard + หน้าตา
 ├── ColorPicker.swift        เลือกสีจากหน้าจอ
@@ -44,6 +46,7 @@ Sources/MacHub/
 Sources/SMCKit/              อ่าน/เขียนชิป SMC + รูปแบบค่าตั้ง (ใช้ร่วมกันทั้งแอปและตัวช่วย)
 Sources/MacHubChargeHelper/  ตัวช่วยจัดการแบต (LaunchDaemon รันเป็น root)
 Tests/SMCKitTests/           test ของตรรกะการชาร์จ (ChargePolicy)
+Tests/MacHubTests/           test ของตัวอ่าน process ที่ใช้ RAM
 ```
 
 รัน test: `swift test` (ต้องมี Xcode ตัวเต็ม ส่วนการ build แอปใช้แค่ Command Line Tools)

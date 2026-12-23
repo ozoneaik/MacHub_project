@@ -30,5 +30,10 @@ let package = Package(
             dependencies: ["SMCKit"],
             path: "Tests/SMCKitTests"
         ),
+        .testTarget(
+            name: "MacHubTests",
+            dependencies: ["MacHub"],
+            path: "Tests/MacHubTests"
+        ),
     ]
 )

@@ -314,7 +314,7 @@ private struct TemperatureSettingsView: View {
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
-        SettingsPage(section: .temperature, subtitle: L("สิ่งที่แสดงบน status bar และรอบการอ่านค่า", "What the menu bar shows, and how often sensors are read")) {
+        SettingsPage(section: .temperature, subtitle: L("สิ่งที่แสดงบน status bar และ dashboard และรอบการอ่านค่า", "What the menu bar and dashboard show, and how often sensors are read")) {
             ClassicSection(header: "Status bar", footer: Self.footer) {
                 Toggle(L("แสดงอุณหภูมิจุดที่ร้อนที่สุด", "Show hottest temperature"), isOn: $settings.showTemperatureInBar).classicRow()
                 ClassicDivider()
@@ -322,7 +322,19 @@ private struct TemperatureSettingsView: View {
                 ClassicDivider()
                 Toggle(L("โหมดกะทัดรัด (ซ่อนไอคอน เหลือแค่ตัวเลข)", "Compact mode (numbers only, no icon)"), isOn: $settings.compactStatusBar).classicRow()
             }
+            topMemorySection
             SensorIntervalSettings(sensors: sensors)
+        }
+    }
+
+    private var topMemorySection: some View {
+        ClassicSection(header: "Dashboard",
+                       footer: L("นับแยกทีละ process เหมือน Activity Monitor · อ่านเฉพาะตอนเปิด dashboard",
+                                 "Counted per process, like Activity Monitor · only read while the dashboard is open")) {
+            ClassicPickerRow(title: L("process ที่ใช้ RAM มากสุด", "Top memory processes"), selection: $settings.topMemoryCount) {
+                Text(L("ไม่แสดง", "Hidden")).tag(0)
+                ForEach(AppSettings.topMemoryCountChoices, id: \.self) { Text(L("\($0) อันดับ", "Top \($0)")).tag($0) }
+            }
         }
     }
 

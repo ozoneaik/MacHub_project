@@ -20,9 +20,9 @@ final class DashboardModel: ObservableObject {
     private(set) var snapshot: SystemMonitor.Snapshot?
     private(set) var history: [Double] = []
 
-    /// popover เปิดอยู่ไหม — เปิดแล้ววาดด้วยค่าล่าสุดทันที
+    /// popover เปิดอยู่ไหม — เปิดแล้ววาดด้วยค่าล่าสุดทันที / ปิดแล้ววาดอีกครั้งให้ส่วนที่อ่านค่าเองหยุดอ่าน
     var isVisible = false {
-        willSet { if newValue { objectWillChange.send() } }
+        willSet { if newValue != isVisible { objectWillChange.send() } }
     }
 
     init(battery: BatteryManager, keyboard: KeyboardInterceptor) {
@@ -112,6 +112,9 @@ struct DashboardView: View {
             if let snapshot = model.snapshot {
                 SystemSection(snapshot: snapshot, battery: model.battery,
                               showBattery: settings.showBatteryInDashboard)
+            }
+            if settings.topMemoryCount > 0 {
+                TopMemorySection(count: settings.topMemoryCount, isActive: model.isVisible)
             }
             QuickActions(perform: perform)
             Button(L("สร้างโดย ozoneaik", "Made by ozoneaik")) { perform(.showAbout) }
